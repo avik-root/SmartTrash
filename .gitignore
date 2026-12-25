@@ -1,0 +1,5 @@
+/.fixtures/
+/dist/
+/smarttrash
+*.exe
+/internal/**/testtmp-*/
