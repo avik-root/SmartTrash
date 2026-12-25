@@ -26,8 +26,11 @@ SmartTrash finds disk usage that can be regenerated, such as dependency folders,
 
 ## Contents
 
-- [Installation](#installation)
-- [Usage](#usage)
+- [Requirements](#requirements)
+- [macOS guide](#macos-guide): install Go, build, use
+- [Linux guide](#linux-guide): install Go, build, use
+- [Windows guide](#windows-guide): install Go, build, use
+- [Usage reference](#usage-reference)
 - [Detection](#detection)
 - [Safety model](#safety-model)
 - [Architecture](#architecture)
@@ -36,42 +39,331 @@ SmartTrash finds disk usage that can be regenerated, such as dependency folders,
 - [Troubleshooting](#troubleshooting)
 - [License](#license)
 
-## Installation
+## Requirements
 
-Building from source requires Go (version per `go.mod`).
+SmartTrash is built from source with the Go toolchain. The resulting binary has no runtime dependencies.
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| Operating system | A release supported by Go 1.27 | Any distribution with `/etc/os-release` | Windows 10 or 11 |
+| CPU | Apple silicon (arm64) or Intel (amd64) | amd64 or arm64 | amd64 or arm64 |
+| Go (build only) | 1.27.4 or later | 1.27.4 or later | 1.27.4 or later |
+| Git | Recommended | Recommended | Recommended |
+| Terminal | Terminal, iTerm2 or similar | Any terminal emulator | Windows Terminal recommended |
+
+- **Go.** The minimum version comes from the `go` line in `go.mod`. Go 1.21 and later can fetch a newer toolchain by itself. If your Go is older than 1.27.4, set `GOTOOLCHAIN=auto` when building and Go downloads the required version. OS support for each Go release is listed at [go.dev/wiki/MinimumRequirements](https://go.dev/wiki/MinimumRequirements).
+- **Git.** It is used to clone the repository. At runtime it checks whether generic folders such as `build/` and `dist/` are git-ignored. Without Git, those folders are rated *caution*.
+- **Terminal.** The terminal UI needs at least 60×18 cells.
+- **Linux.** If neither `/etc/os-release` nor `/usr/lib/os-release` can be read, SmartTrash cannot verify the system and runs read-only.
+
+## macOS guide
+
+### 1. Install Go on macOS
+
+Use either Homebrew or the official installer.
+
+**Homebrew**
+
+```sh
+brew install go
+```
+
+**Official installer**
+
+1. Run `uname -m` to find your CPU: `arm64` is Apple silicon, `x86_64` is Intel.
+2. From [go.dev/dl](https://go.dev/dl/), download `go1.27.4.darwin-arm64.pkg` (Apple silicon) or `go1.27.4.darwin-amd64.pkg` (Intel), or a newer release.
+3. Open the package and follow the installer. It installs Go to `/usr/local/go` and adds `/usr/local/go/bin` to `PATH` for new terminal windows.
+
+Open a new terminal window and check:
+
+```sh
+go version          # go version go1.27.4 darwin/arm64, or newer
+git --version
+```
+
+Git comes with the Xcode Command Line Tools. If `git --version` offers to install them, accept, or run `xcode-select --install`. `brew install git` also works.
+
+### 2. Build and install SmartTrash on macOS
 
 ```sh
 git clone https://github.com/avik-root/SmartTrash.git
 cd SmartTrash
-go build -o smarttrash ./cmd/smarttrash
-./smarttrash version
+mkdir -p ~/.local/bin
+go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
 ```
 
-To run `smarttrash` from any directory, install it into a directory on your `PATH`:
+macOS does not put `~/.local/bin` on `PATH` by default. zsh is the default shell, so add it in `~/.zshrc`:
 
 ```sh
-go build -o ~/.local/bin/smarttrash ./cmd/smarttrash     # if ~/.local/bin is on PATH
-# or
-go install ./cmd/smarttrash                              # installs to $(go env GOPATH)/bin
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
 ```
 
-To set the version string at build time:
+Verify the install:
 
 ```sh
-go build -ldflags "-X github.com/avik-root/SmartTrash/internal/app.Version=1.0.0" -o smarttrash ./cmd/smarttrash
+smarttrash version
+smarttrash doctor   # platform, permission and configuration checks
 ```
 
-It cross-compiles with no extra toolchain:
+A binary you build yourself is not quarantined, so Gatekeeper does not block it. A binary copied from elsewhere (downloaded or AirDropped) is quarantined. Clear the flag before running it: `xattr -d com.apple.quarantine ~/.local/bin/smarttrash`.
+
+### 3. Use SmartTrash on macOS
 
 ```sh
-for os in darwin linux windows; do for arch in amd64 arm64; do
-  GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o dist/smarttrash-$os-$arch ./cmd/smarttrash
-done; done
+smarttrash                # terminal UI; the setup wizard runs on first launch
+smarttrash web            # web UI in your default browser
+smarttrash scan ~/code    # report only; deletes nothing
 ```
 
-The binary does not update itself, so rebuild after pulling changes.
+- **Full Disk Access (optional).** macOS hides some folders from apps that lack this permission, and a deep scan skips them. To include them:
+  1. Open System Settings › Privacy & Security › Full Disk Access.
+  2. Enable your terminal app (Terminal, iTerm2 and so on).
+  3. Restart the terminal.
 
-## Usage
+  `smarttrash doctor` shows whether it is granted.
+- **Where removed items go.** Items are moved by rename to `~/.Trash`, or to the drive's `.Trashes` folder on external volumes. `smarttrash undo` puts them back at their original paths. Emptying the Trash, or running `smarttrash purge`, deletes them for good.
+- **What a deep scan adds on macOS.**
+  - Removable after confirmation:
+    - per-app folders in `~/Library/Caches`, and `~/Library/Logs`
+    - `$TMPDIR` entries untouched for 7 days
+    - old iOS software updates
+    - Xcode DerivedData, Archives and device support files, and simulator caches
+    - CocoaPods, Carthage, SwiftPM and Homebrew download caches
+  - View only, with advice:
+    - iOS simulator devices
+    - `/Library/Caches` and `/Library/Updates`, which macOS manages
+    - iPhone and iPad backups, which you manage in Finder
+- **Always protected.** Examples are `/System`, `/usr`, `/Library`, `/Applications`, `~/Library/Containers`, Mail, Messages, Keychains, iCloud Drive and `~/.Trash` itself. Inside `~/Library`, only known cache folders can be removed.
+- **Reveal** (`o` in the terminal UI, the Reveal button in the web UI) selects the item in Finder.
+- **Files.** Settings are in `~/Library/Application Support/smarttrash/config.toml` and history in `~/Library/Application Support/smarttrash/state/`.
+
+### 4. Update or uninstall on macOS
+
+```sh
+# Update: pull, then rebuild over the installed binary
+cd SmartTrash && git pull
+go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+
+# Uninstall: remove the binary, then the settings and history
+rm ~/.local/bin/smarttrash
+rm -rf ~/Library/Application\ Support/smarttrash
+```
+
+Items already in the Trash stay there after you uninstall. Without the history, `smarttrash undo` can no longer restore them, so move them back from the Trash in Finder.
+
+## Linux guide
+
+### 1. Install Go on Linux
+
+**Official release (recommended).** Distribution packages often lag behind the Go version this project needs.
+
+```sh
+uname -m                          # x86_64 means amd64, aarch64 means arm64
+GO_VERSION=1.27.4                 # or the latest release listed on https://go.dev/dl/
+GO_ARCH=amd64                     # or arm64
+curl -fLO "https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
+sudo rm -rf /usr/local/go         # removes any previous Go installed at this location
+sudo tar -C /usr/local -xzf "go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
+rm "go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
+echo 'export PATH="$PATH:/usr/local/go/bin"' >> ~/.profile
+source ~/.profile
+go version
+```
+
+`~/.profile` is read by login shells. If a new terminal still cannot find `go`, add the same `export` line to `~/.bashrc` or `~/.zshrc`. Install Git with your package manager if `git --version` fails.
+
+**Distribution package**
+
+| Distribution | Command |
+|---|---|
+| Debian, Ubuntu, Linux Mint | `sudo apt install golang-go git` |
+| Fedora, RHEL | `sudo dnf install golang git` |
+| Arch, Manjaro | `sudo pacman -S go git` |
+| openSUSE | `sudo zypper install go git` |
+| Any distribution with snapd | `sudo snap install go --classic` |
+
+If `go version` reports a version older than 1.27.4, put `GOTOOLCHAIN=auto` in front of the build command below, and Go downloads the required toolchain.
+
+### 2. Build and install SmartTrash on Linux
+
+```sh
+git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+mkdir -p ~/.local/bin
+CGO_ENABLED=0 go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+```
+
+`CGO_ENABLED=0` produces a static binary with no libc dependency. You can copy it to other Linux machines with the same CPU architecture.
+
+On many distributions, including Debian, Ubuntu and Fedora, the default shell profile adds `~/.local/bin` to `PATH` once the folder exists. Start a new login session after creating it, and check with `echo $PATH`. If the folder is missing from `PATH`, add it yourself:
+
+```sh
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc    # zsh: ~/.zshrc
+source ~/.bashrc
+# fish: fish_add_path ~/.local/bin
+```
+
+Verify the install:
+
+```sh
+smarttrash version
+smarttrash doctor
+```
+
+### 3. Use SmartTrash on Linux
+
+```sh
+smarttrash                # terminal UI; the setup wizard runs on first launch
+smarttrash web            # web UI in your default browser
+smarttrash scan ~/code    # report only; deletes nothing
+```
+
+- **Run as your normal user, not with `sudo`.** SmartTrash refuses to run as root (exit code `4`) and never needs elevation. For system-owned space, it reports the command to run yourself (see the table below).
+- **Where removed items go.** Items go to the FreeDesktop.org Trash in `~/.local/share/Trash` (or `$XDG_DATA_HOME/Trash`). They appear in GNOME Files, Dolphin and other file managers, and you can restore them there. On other drives, SmartTrash uses that drive's `.Trash/<uid>` or `.Trash-<uid>` folder. If a location has no usable trash, the item fails with `no trash available for this location`; SmartTrash never silently falls back to permanent deletion. `smarttrash undo` restores items to their original paths.
+- **What a deep scan adds on Linux.** Removable after confirmation:
+  - per-app folders in `~/.cache` (`$XDG_CACHE_HOME`)
+  - your own files in `/tmp` untouched for 7 days (X11, systemd, tmux and ssh sockets are skipped)
+
+  It also reports the following system-managed space, view only, with the command to free it:
+
+  | Item | Path | Command to free it |
+  |---|---|---|
+  | Package manager cache | `/var/cache/apt/archives`, `/var/cache/pacman/pkg`, `/var/cache/dnf`, `/var/cache/yum`, `/var/cache/zypp/packages` | `sudo apt-get clean`, `sudo pacman -Sc`, `sudo dnf clean all`, `sudo zypper clean` |
+  | systemd journal | `/var/log/journal` | `sudo journalctl --vacuum-size=200M` |
+  | Snap revisions | `/var/lib/snapd/snaps` | `sudo snap set system refresh.retain=2`, then remove disabled revisions |
+  | Docker data | `/var/lib/docker` | `docker system df`, then `docker system prune` |
+
+- **Always protected.** Examples are `/etc`, `/usr`, `/var`, `/boot`, `/proc`, `/opt`, `/snap`, `/nix`, `~/snap`, Flatpak app data (`~/.var/app`), keyrings and your Trash folder. In `/tmp`, only your own stale entries can be removed.
+- **WSL** is detected automatically. Drives under `/mnt/<drive>` get the Windows protections, and they are skipped unless you include them.
+- **Containers.** Inside Docker or Podman, only the container's filesystem is visible.
+- **Reveal and browser.** Reveal opens the containing folder with `xdg-open`, and `smarttrash web` opens the browser the same way. Without a desktop session or `xdg-utils`, run `smarttrash web --no-open` and open the printed link yourself.
+- **Remote machines.** The web UI listens only on the remote host's loopback, so forward the port over SSH. Use the same port number on both ends, because the server accepts only requests addressed to `127.0.0.1:<port>` or `localhost:<port>`:
+
+  ```sh
+  ssh -L 8080:127.0.0.1:8080 user@server    # on your computer
+  smarttrash web --port 8080 --no-open      # on the server, inside that SSH session
+  ```
+
+  Then open the printed link in your local browser.
+- **Files.** Settings are in `~/.config/smarttrash/config.toml` (`$XDG_CONFIG_HOME`) and history in `~/.local/state/smarttrash/` (`$XDG_STATE_HOME`).
+
+### 4. Update or uninstall on Linux
+
+```sh
+# Update: pull, then rebuild over the installed binary
+cd SmartTrash && git pull
+CGO_ENABLED=0 go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+
+# Uninstall: remove the binary, then the settings and history
+rm ~/.local/bin/smarttrash
+rm -rf ~/.config/smarttrash ~/.local/state/smarttrash
+```
+
+If you set `XDG_CONFIG_HOME` or `XDG_STATE_HOME`, remove the `smarttrash` folders there instead.
+
+## Windows guide
+
+The commands below are for PowerShell. Windows Terminal is recommended for full color and Unicode rendering. It is built into Windows 11 and available from the Microsoft Store on Windows 10.
+
+### 1. Install Go on Windows
+
+Use either winget or the official installer.
+
+**winget**
+
+```powershell
+winget install --id GoLang.Go -e
+winget install --id Git.Git -e
+```
+
+**Official installer**
+
+1. Run `$env:PROCESSOR_ARCHITECTURE` to find your CPU: `AMD64` or `ARM64`.
+2. From [go.dev/dl](https://go.dev/dl/), download `go1.27.4.windows-amd64.msi` or `go1.27.4.windows-arm64.msi`, or a newer release.
+3. Run the installer. It installs Go to `C:\Program Files\Go` and adds it to `PATH`.
+4. If you do not have Git, install it from [git-scm.com](https://git-scm.com/download/win).
+
+Close and reopen the terminal so it picks up the new `PATH`, then check:
+
+```powershell
+go version          # go version go1.27.4 windows/amd64, or newer
+git --version
+```
+
+### 2. Build and install SmartTrash on Windows
+
+Use a normal terminal, not one opened with "Run as administrator".
+
+```powershell
+git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+$bin = "$env:LOCALAPPDATA\Programs\smarttrash"
+New-Item -ItemType Directory -Force -Path $bin | Out-Null
+go build -o "$bin\smarttrash.exe" .\cmd\smarttrash
+```
+
+Add that folder to your user `PATH`. Avoid `setx PATH`, which cuts values longer than 1024 characters.
+
+```powershell
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (($userPath -split ';') -notcontains $bin) {
+    [Environment]::SetEnvironmentVariable("Path", "$userPath;$bin", "User")
+}
+```
+
+Close and reopen the terminal, then verify the install:
+
+```powershell
+smarttrash version
+smarttrash doctor
+```
+
+A binary you build yourself has no "downloaded from the internet" mark, so SmartScreen does not prompt. If you copy in a downloaded `smarttrash.exe`, run `Unblock-File` on it first.
+
+### 3. Use SmartTrash on Windows
+
+```powershell
+smarttrash                   # terminal UI; the setup wizard runs on first launch
+smarttrash web               # web UI in your default browser
+smarttrash scan "$HOME\code" # report only; deletes nothing
+```
+
+- **Run without administrator rights.** SmartTrash refuses to run elevated (exit code `4`) and never needs elevation.
+- **Where removed items go.** Items go to the Recycle Bin through the Windows shell. If an item is too large for the Recycle Bin, Windows asks before deleting it permanently. To restore an item, open the Recycle Bin in Explorer and choose Restore. `smarttrash undo` and `smarttrash purge` do not apply on Windows, because the Recycle Bin does not report where it stored an item.
+- **Paths.** Local drive paths (`C:\…`, `D:\…`) are supported. Network paths (`\\server\share`) are not. A drive root such as `D:\` counts as a whole drive, so scanning it needs the deep-scan permission.
+- **What a deep scan adds on Windows.**
+  - Removable after confirmation:
+    - `%TEMP%` entries untouched for 7 days
+    - under `%LOCALAPPDATA%`: Internet cache, crash dumps, Windows Error Reporting files, and DirectX, NVIDIA and AMD shader caches
+    - Chrome, Edge, Brave and Firefox caches (close the browser first). History, passwords and cookies are never touched.
+  - View only: `C:\Windows\Temp`, `C:\Windows\SoftwareDistribution\Download`, `C:\Windows\Logs\CBS` and `C:\Windows.old`. To clean these, use Settings › System › Storage › Temporary files, or run `cleanmgr` as administrator.
+- **Always protected.** Examples are:
+  - `C:\Windows`, `Program Files`, `ProgramData`, your OneDrive folder and other users' profiles
+  - system items on each drive, such as `$Recycle.Bin`, `System Volume Information` and `pagefile.sys`
+
+  Inside `AppData`, only known cache folders can be removed.
+- **Reveal** selects the item in Explorer. `smarttrash web` opens your default browser.
+- **Files.** Settings are in `%APPDATA%\smarttrash\config.toml` and history in `%LOCALAPPDATA%\smarttrash\`.
+
+### 4. Update or uninstall on Windows
+
+```powershell
+# Update: pull, then rebuild over the installed binary
+cd SmartTrash; git pull
+go build -o "$env:LOCALAPPDATA\Programs\smarttrash\smarttrash.exe" .\cmd\smarttrash
+
+# Uninstall: remove the binary and its PATH entry, then the settings and history
+$bin = "$env:LOCALAPPDATA\Programs\smarttrash"
+Remove-Item $bin -Recurse -Force
+$p = ([Environment]::GetEnvironmentVariable("Path", "User") -split ';' | Where-Object { $_ -and $_ -ne $bin }) -join ';'
+[Environment]::SetEnvironmentVariable("Path", $p, "User")
+Remove-Item "$env:APPDATA\smarttrash", "$env:LOCALAPPDATA\smarttrash" -Recurse -ErrorAction SilentlyContinue
+```
+
+## Usage reference
+
+Commands, keys and the web UI are the same on every OS. Platform differences are covered in the guides above.
 
 ### Interactive terminal UI
 
@@ -150,7 +442,7 @@ smarttrash protect check /some/path      # explain whether a path is protected a
 | `smarttrash clean [PATH] [--dry-run]` | Interactive clean with per-item confirmation |
 | `smarttrash history` | List past sessions |
 | `smarttrash undo [SESSION]` | Restore a session from the Trash (macOS, Linux) |
-| `smarttrash purge [--older-than 720h]` | Permanently delete only items SmartTrash moved to the Trash |
+| `smarttrash purge [--older-than 720h]` | Permanently delete only items SmartTrash moved to the Trash (macOS, Linux) |
 | `smarttrash rules list` / `rules test PATH` | Inspect the rule catalog, or test which rule matches a path |
 | `smarttrash protect list\|check\|add\|remove` | Inspect or extend the protected paths |
 | `smarttrash doctor` | Environment, permission and configuration checks |
@@ -234,11 +526,11 @@ The web UI uses the same core packages as the terminal UI. Scan results are stre
 
 The configuration file is TOML:
 
-| OS | Location |
-|---|---|
-| macOS | `~/Library/Application Support/smarttrash/config.toml` |
-| Linux | `$XDG_CONFIG_HOME/smarttrash/config.toml` (default `~/.config/smarttrash/`) |
-| Windows | `%APPDATA%\smarttrash\config.toml` |
+| OS | Configuration file | History and state |
+|---|---|---|
+| macOS | `~/Library/Application Support/smarttrash/config.toml` | `~/Library/Application Support/smarttrash/state/` |
+| Linux | `$XDG_CONFIG_HOME/smarttrash/config.toml` (default `~/.config/smarttrash/`) | `$XDG_STATE_HOME/smarttrash/` (default `~/.local/state/smarttrash/`) |
+| Windows | `%APPDATA%\smarttrash\config.toml` | `%LOCALAPPDATA%\smarttrash\` |
 
 `smarttrash config path` prints the resolved path. Two environment variables override the locations: `SMARTTRASH_CONFIG` for the config file and `SMARTTRASH_STATE` for the history and state directory. They are useful for tests and for isolated profiles.
 
@@ -284,6 +576,19 @@ GOOS=windows go vet ./... && GOOS=linux go vet ./...   # cross-platform checks
 gofmt -l .
 ```
 
+Release builds set the version string and cross-compile with no extra toolchain:
+
+```sh
+go build -ldflags "-X github.com/avik-root/SmartTrash/internal/app.Version=1.0.0" -o smarttrash ./cmd/smarttrash
+
+for os in darwin linux windows; do for arch in amd64 arm64; do
+  ext=""; [ "$os" = windows ] && ext=".exe"
+  GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "dist/smarttrash-$os-$arch$ext" ./cmd/smarttrash
+done; done
+```
+
+The binary does not update itself, so rebuild after pulling changes.
+
 Conventions:
 
 - **Fixtures.** Tests create fixtures under the package directory (`testtmp-*`, git-ignored) via `internal/testutil`, not in the system temp folder. On macOS the system temp folder is under `/private`, which the guard deliberately refuses to touch. Tests that need configuration set `SMARTTRASH_CONFIG` and `SMARTTRASH_STATE` to temporary paths, and must never use the developer's real profile.
@@ -298,10 +603,15 @@ The product requirements and design rationale are in [PRD.md](PRD.md).
 
 | Symptom | Resolution |
 |---|---|
-| `command not found: smarttrash` | The binary is not on `PATH`. Run `./smarttrash` from the repository or install it as shown above; check with `which smarttrash`. |
+| `go.mod requires go >= 1.27.4` | Your Go is older than the project needs. Update Go as shown in your platform guide, or build with `GOTOOLCHAIN=auto` (PowerShell: `$env:GOTOOLCHAIN = "auto"`). |
+| `command not found: smarttrash` (macOS, Linux) | `~/.local/bin` is not on `PATH`. Follow the `PATH` step in the [macOS](#2-build-and-install-smarttrash-on-macos) or [Linux](#2-build-and-install-smarttrash-on-linux) guide, then open a new terminal. Check with `which smarttrash`. |
+| `'smarttrash' is not recognized` (Windows) | The install folder is not on `PATH`, or the terminal was opened before `PATH` changed. Follow the [Windows](#2-build-and-install-smarttrash-on-windows) `PATH` step, reopen the terminal, and check with `Get-Command smarttrash`. |
+| `refusing to run as root/Administrator` | Run SmartTrash as your normal user: no `sudo`, and not from an elevated terminal. |
 | Blank screen at startup | SmartTrash queries the terminal background color with a 600 ms limit. If the screen stays blank, run with `--no-anim` and report your terminal and `$TERM`. |
 | "Please enlarge the terminal" | The terminal UI needs at least 60×18 cells. |
+| Browser does not open for `smarttrash web` | There is no desktop browser handler (on Linux, `xdg-open` from `xdg-utils`). Use `--no-open` and open the printed link yourself. |
 | Web UI shows "Open SmartTrash from your terminal" | The page needs the tokenized link printed by `smarttrash web`. Each run issues a new link. |
+| `no trash available for this location` (Linux, macOS) | The drive has no usable trash folder, for example because it is read-only or a trash folder cannot be created on it. Skip the item, or choose permanent mode for that cleanup. |
 | Deep scan finds little on macOS | Grant Full Disk Access to your terminal (System Settings › Privacy & Security). `smarttrash doctor` reports the current state. |
 
 ## License
