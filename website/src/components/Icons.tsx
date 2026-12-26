@@ -71,3 +71,14 @@ export function Icon({ name, size = 18, className = '', strokeWidth = 1.8, ...re
 export function Logo({ size = 30 }: { size?: number }) {
   return <img src="/favicon.svg" width={size} height={size} alt="" className="logo-mark" />;
 }
+
+/** The developer's logo, drawn exactly as https://itsavik.com/favicon.svg: a Geist Mono "/" on a dark tile. */
+export function ItsavikLogo({ size = 32, className }: { size?: number; className?: string }) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <rect width="64" height="64" rx="14" fill="#09090b" />
+      <rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#27272a" strokeWidth="2" />
+      <path d="M20.57 55 36.58 9H43.43L27.42 55Z" fill="#fafafa" />
+    </svg>
+  );
+}

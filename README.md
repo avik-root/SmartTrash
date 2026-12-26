@@ -648,7 +648,7 @@ The product requirements and design rationale are in [PRD.md](PRD.md).
 
 ## Website
 
-`website/` holds the product site and documentation. It is a React app built with Vite and animated with Motion. Every page is prerendered to static HTML, so it loads fast, is indexable and stays readable without JavaScript. Its design system follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (developer-tool and open-source landing styles) in the app's own palette. It needs Node.js 20.19 or later.
+`website/` holds the product site and documentation. It is a React app built with Vite and animated with Motion. Every page is prerendered to static HTML, so it loads fast, is indexable and stays readable without JavaScript. Its design system follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (developer-tool and open-source landing styles), finished in a liquid glass style with a restrained palette. It needs Node.js 20.19 or later.
 
 ```sh
 cd website

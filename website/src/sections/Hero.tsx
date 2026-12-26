@@ -64,9 +64,8 @@ export function Hero() {
         el.style.setProperty('--hy', `${e.clientY - r.top}px`);
       }}>
       <div className="hero-bg" aria-hidden="true" data-anim="">
-        <div className="aurora"><i className="a1" /><i className="a2" /><i className="a3" /><i className="a4" /></div>
+        <div className="halo" />
         <div className="grid-bg" />
-        <div className="beams"><i /><i /><i /><i /><i /></div>
         <div className="hero-spot" />
         <div className="noise" />
       </div>
@@ -79,7 +78,7 @@ export function Hero() {
           <h1 className="hero-title">
             <Words text="Reclaim gigabytes." />
             <br />
-            <Words text="Never lose a file." start={2} className="grad-text" />
+            <Words text="Never lose a file." start={2} className="silver" />
           </h1>
           <p className="hero-rotate in-3">Safely cleans <Rotator /> and over 120 other kinds of rebuildable junk.</p>
           <p className="hero-sub in-4">
@@ -87,7 +86,7 @@ export function Hero() {
             Removal goes to the Trash, so you can always undo it.
           </p>
           <div className="hero-cta in-5">
-            <Magnetic><Link to="/docs/quick-start" className="btn btn-grad btn-lg">Get started<Icon name="arrow" size={17} /></Link></Magnetic>
+            <Magnetic><Link to="/docs/quick-start" className="btn btn-primary btn-lg">Get started<Icon name="arrow" size={17} /></Link></Magnetic>
             <Magnetic><a className="btn btn-ghost btn-lg" href={SITE.repo} target="_blank" rel="noopener noreferrer"><Icon name="github" />View on GitHub</a></Magnetic>
           </div>
           <div className="quick in-6">

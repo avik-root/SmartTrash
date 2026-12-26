@@ -2,7 +2,7 @@ import { motion, useScroll, useTransform } from 'motion/react';
 import { useRef } from 'react';
 import { Link } from '../router';
 import { SITE } from '../site';
-import { Icon, Logo } from './Icons';
+import { Icon, ItsavikLogo, Logo } from './Icons';
 
 const YEAR = new Date().getFullYear();
 
@@ -18,7 +18,7 @@ export function Footer() {
           <Link to="/" className="logo"><Logo /><span>SmartTrash</span></Link>
           <p>The safety-first disk cleaner for developer machines. Open source, offline, and careful by design.</p>
           <a className="foot-dev" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">
-            <span className="foot-dev-mark" aria-hidden="true"><Icon name="code" size={16} /></span>
+            <ItsavikLogo className="foot-dev-mark" size={34} />
             <span>Designed and developed by <b>{SITE.author}</b><small>{SITE.authorHost}</small></span>
             <Icon name="external" size={14} />
           </a>

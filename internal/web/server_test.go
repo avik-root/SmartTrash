@@ -121,7 +121,7 @@ func TestStaticFilesCarrySecurityHeaders(t *testing.T) {
 			t.Errorf("%s = %q, want %q", k, got, v)
 		}
 	}
-	for _, p := range []string{"/app.js", "/app.css", "/favicon.svg"} {
+	for _, p := range []string{"/app.js", "/app.css", "/favicon.svg", "/itsavik.svg"} {
 		r, err := http.Get(h.srv.URL + p)
 		if err != nil {
 			t.Fatal(err)

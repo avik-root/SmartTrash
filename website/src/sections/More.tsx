@@ -1,6 +1,6 @@
-import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
-import { Icon } from '../components/Icons';
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll } from 'motion/react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Icon, ItsavikLogo } from '../components/Icons';
 import { Code, Counter, EASE_OUT, Item, Magnetic, Reveal, SectionHead, Segmented, Stagger } from '../components/ui';
 import { Link } from '../router';
 import { OS_LIST, useOs, type OS } from '../os';
@@ -8,21 +8,51 @@ import { SITE } from '../site';
 
 // ------------------------------------------------------------ marquee
 
-const ROW1: [string, string][] = [['node_modules', 'safe'], ['.next', 'safe'], ['.venv', 'moderate'], ['__pycache__', 'safe'], ['target/', 'safe'], ['.gradle', 'safe'], ['DerivedData', 'safe'], ['Pods', 'moderate'], ['.dart_tool', 'safe']];
-const ROW2: [string, string][] = [['zig-cache', 'safe'], ['.terraform', 'moderate'], ['~/.npm/_cacache', 'safe'], ['go-build', 'safe'], ['~/.cargo/registry', 'moderate'], ['~/Library/Caches', 'safe'], ['~/.cache/pip', 'safe'], ['.DS_Store', 'safe'], ['old installers', 'caution']];
+// A tilted, two-row band of large type: the first row alternates solid and outlined
+// words, the second is set in the accent gradient and runs the other way.
+const ROW1 = ['node_modules', '.venv', 'target/', 'DerivedData', '__pycache__', '.gradle', 'Pods', '.next', '.dart_tool'];
+const ROW2 = ['~/Library/Caches', 'go-build', '~/.npm/_cacache', '~/.cargo/registry', '.terraform', 'zig-cache', '~/.cache/pip', 'old installers'];
+
+function Sparkle() {
+  return (
+    <svg className="spark" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 0C12.9 6.4 17.6 11.1 24 12 17.6 12.9 12.9 17.6 12 24 11.1 17.6 6.4 12.9 0 12 6.4 11.1 11.1 6.4 12 0Z" />
+    </svg>
+  );
+}
 
 export function Marquee() {
-  const row = (items: [string, string][], rev = false) => (
-    <div className={`marquee-row ${rev ? 'rev' : ''}`}>
-      <div className="marquee-track">
-        {[...items, ...items].map(([n, r], i) => <span key={i} aria-hidden={i >= items.length || undefined}><i className={r} />{n}</span>)}
-      </div>
-    </div>
-  );
+  const ref = useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  // Scrolling the page also slides the rows, in opposite directions. Both start at 0 so the
+  // server render and the first client render agree.
+  const x1 = useMotionValue(0);
+  const x2 = useMotionValue(0);
+  useEffect(() => {
+    if (reduce) { x1.set(0); x2.set(0); return; }
+    const move = (v: number) => { x1.set((0.5 - v) * 220); x2.set((v - 0.5) * 220); };
+    move(scrollYProgress.get());
+    return scrollYProgress.on('change', move);
+  }, [reduce, scrollYProgress, x1, x2]);
+
+  const words = (items: string[], grad: boolean, copy: boolean) => items.map((t, i) => (
+    <Fragment key={`${copy ? 'b' : 'a'}${i}`}>
+      <span className={`tk ${grad ? 'tk-grad' : i % 2 ? 'tk-outline' : 'tk-solid'}`} aria-hidden={copy || undefined}>{t}</span>
+      <Sparkle />
+    </Fragment>
+  ));
   return (
-    <div className="marquee" aria-label="Examples of what SmartTrash detects" data-anim="">
-      {row(ROW1)}{row(ROW2, true)}
-    </div>
+    <section className="ticker" ref={ref} aria-label="Examples of what SmartTrash detects" data-anim="">
+      <div className="ticker-band">
+        <motion.div className="ticker-row" style={{ x: x1 }}>
+          <div className="ticker-track">{words(ROW1, false, false)}{words(ROW1, false, true)}</div>
+        </motion.div>
+        <motion.div className="ticker-row rev" style={{ x: x2 }}>
+          <div className="ticker-track">{words(ROW2, true, false)}{words(ROW2, true, true)}</div>
+        </motion.div>
+      </div>
+    </section>
   );
 }
 
@@ -34,7 +64,7 @@ export function Stats() {
     <div className="wrap">
       <Stagger className="stats" stagger={0.1}>
         {items.map(([n, suf, label]) => (
-          <Item key={label} className="stat"><b className="grad-text"><Counter to={n} suffix={suf} /></b><span>{label}</span></Item>
+          <Item key={label} className="stat"><b className="silver"><Counter to={n} suffix={suf} /></b><span>{label}</span></Item>
         ))}
       </Stagger>
     </div>
@@ -194,14 +224,14 @@ export function Developer() {
       <div className="wrap">
         <Reveal className="dev-card">
           <div className="dev-border" aria-hidden="true" data-anim="" />
-          <div className="dev-mark" aria-hidden="true" data-anim=""><Icon name="code" size={34} strokeWidth={2.2} /><i /><i /><i /></div>
+          <div className="dev-mark" aria-hidden="true" data-anim=""><ItsavikLogo className="dev-logo" size={96} /><i /><i /><i /></div>
           <div className="dev-copy">
             <span className="eyebrow"><i />The developer</span>
             <h2>Built by <span className="grad-text">{SITE.author}</span></h2>
             <p>SmartTrash is designed and developed by {SITE.author} as a free, open-source project: the rules engine, the safety guard, the terminal UI, the web UI and this website. Bug reports, ideas and pull requests are welcome.</p>
           </div>
           <div className="dev-links">
-            <Magnetic><a className="btn btn-grad" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer"><Icon name="globe" size={16} />{SITE.authorHost}</a></Magnetic>
+            <Magnetic><a className="btn btn-primary" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer"><Icon name="globe" size={16} />{SITE.authorHost}</a></Magnetic>
             <a className="btn btn-ghost" href={SITE.repo} target="_blank" rel="noopener noreferrer"><Icon name="github" size={16} />Repository</a>
             <a className="btn btn-ghost" href={`${SITE.repo}/issues`} target="_blank" rel="noopener noreferrer"><Icon name="alert" size={16} />Report an issue</a>
           </div>
@@ -217,11 +247,11 @@ export function Cta() {
   return (
     <section className="wrap cta">
       <Reveal className="cta-box">
-        <div className="cta-bg" aria-hidden="true" data-anim=""><i /><i /><i /></div>
+        <div className="cta-bg" aria-hidden="true" data-anim=""><i /><i /></div>
         <h2>Take your disk back,<br /><span className="grad-text">safely.</span></h2>
         <p>Install SmartTrash, run a scan and see how much space your tools are holding on to. Nothing is removed until you say so.</p>
         <div className="hero-cta">
-          <Magnetic><Link to="/docs/quick-start" className="btn btn-grad btn-lg">Read the quick start<Icon name="arrow" size={17} /></Link></Magnetic>
+          <Magnetic><Link to="/docs/quick-start" className="btn btn-primary btn-lg">Read the quick start<Icon name="arrow" size={17} /></Link></Magnetic>
           <Magnetic><Link to="/docs" className="btn btn-ghost btn-lg"><Icon name="book" size={17} />Browse the docs</Link></Magnetic>
         </div>
       </Reveal>

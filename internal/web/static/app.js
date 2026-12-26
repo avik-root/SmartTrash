@@ -350,7 +350,7 @@
             h('span', { text: a.required ? 'Signed in' : 'Sign-in off (--no-login)' })),
           a.required ? h('button', { class: 'btn icon ghost', title: 'Sign out', 'aria-label': 'Sign out', onclick: signOut }, icon('logout')) : null),
         h('a', { class: 'credit', href: i.site, target: '_blank', rel: 'noopener noreferrer', title: `${i.author} · ${i.site}` },
-          h('span', { text: 'Built by ' }), h('b', { text: i.author }), h('span', { class: 'site', text: '· itsavik.com' }), icon('external'))));
+          devLogo(16), h('span', { text: 'Built by ' }), h('b', { text: i.author }), h('span', { class: 'site', text: '· itsavik.com' }), icon('external'))));
   }
 
   function renderTopbar() {
@@ -410,8 +410,10 @@
     document.body.classList.remove('side-open');
     mount($('#view'), h('div', { class: 'bare-wrap' }, kids,
       h('a', { class: 'credit bare-credit', href: 'https://itsavik.com', target: '_blank', rel: 'noopener noreferrer' },
-        h('span', { text: 'SmartTrash · built by ' }), h('b', { text: 'itsavik' }), h('span', { class: 'site', text: '· itsavik.com' }))));
+        devLogo(18), h('span', { text: 'SmartTrash · built by ' }), h('b', { text: 'itsavik' }), h('span', { class: 'site', text: '· itsavik.com' }))));
   }
+  // The developer's logo, the same file as https://itsavik.com/favicon.svg.
+  const devLogo = (size) => h('img', { class: 'dev-logo', src: '/itsavik.svg', alt: '', width: size, height: size, draggable: 'false' });
   const brandMark = () => h('div', { class: 'bare-brand' }, h('img', { src: '/favicon.svg', alt: '', width: 40, height: 40 }), h('span', { text: 'SmartTrash' }));
 
   // showGate explains why this tab is not connected and lets the user paste
@@ -2258,7 +2260,7 @@
           h('dl', { class: 'facts' },
             h('dt', { text: 'Version' }), h('dd', { class: 'mono', text: i.version }),
             h('dt', { text: 'Rules' }), h('dd', { class: 'mono', text: i.catalog }),
-            h('dt', { text: 'Developer' }), h('dd', {}, h('b', { class: 'grad-text', text: i.author }), ' · ', h('a', { href: i.site, target: '_blank', rel: 'noopener noreferrer', text: i.site.replace(/^https:\/\//, '') })),
+            h('dt', { text: 'Developer' }), h('dd', { class: 'dev-dd' }, devLogo(18), h('b', { class: 'grad-text', text: i.author }), ' · ', h('a', { href: i.site, target: '_blank', rel: 'noopener noreferrer', text: i.site.replace(/^https:\/\//, '') })),
             h('dt', { text: 'Source' }), h('dd', {}, h('a', { href: i.repo, target: '_blank', rel: 'noopener noreferrer', text: i.repo.replace(/^https:\/\//, '') }))),
           h('p', { class: 'faint small m0', text: 'Everything runs on this computer. SmartTrash makes no network requests.' }))),
       saveBar);

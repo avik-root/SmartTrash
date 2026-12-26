@@ -156,6 +156,8 @@ body.bare main { max-width: none; padding: 0; }
 .credit { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--faint); padding: 0 6px; }
 .credit b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .credit svg { width: 12px; height: 12px; }
+.credit .dev-logo { flex: none; margin-right: 3px; border-radius: 4px; box-shadow: 0 2px 8px -2px rgba(0, 0, 0, .5); }
+.dev-dd .dev-logo { vertical-align: -4px; margin-right: 6px; border-radius: 4px; }
 .credit:hover { color: var(--dim); text-decoration: none; }
 
 /* top bar */

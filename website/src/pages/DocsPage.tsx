@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Icon } from '../components/Icons';
+import { Icon, ItsavikLogo } from '../components/Icons';
 import { useSearch } from '../components/Search';
 import { EASE_OUT } from '../components/ui';
 import { cachedDoc, docMeta, docs, loadDoc, sections, type DocContent, type TocEntry } from '../docs';
@@ -32,7 +32,7 @@ function Sidebar({ slug, onPick }: { slug: string; onPick?: () => void }) {
           </ul>
         </div>
       ))}
-      <a className="dn-dev" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">Built by <b>{SITE.author}</b> · {SITE.authorHost}</a>
+      <a className="dn-dev" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer"><ItsavikLogo className="dn-dev-mark" size={22} /><span>Built by <b>{SITE.author}</b> · {SITE.authorHost}</span></a>
     </nav>
   );
 }
@@ -204,7 +204,7 @@ export default function DocsPage({ slug }: { slug: string }) {
         <aside className="toc" aria-label="On this page">
           {doc && bodyEl && <Toc key={slug} toc={doc.toc} root={bodyEl} />}
           <a className="toc-dev" href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">
-            <span className="toc-dev-mark" aria-hidden="true"><Icon name="code" size={15} /></span>
+            <ItsavikLogo className="toc-dev-mark" size={30} />
             <span>SmartTrash is built by <b>{SITE.author}</b><small>{SITE.authorHost}</small></span>
           </a>
         </aside>

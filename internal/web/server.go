@@ -173,6 +173,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /app.js", s.file(static, "app.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /app.css", s.file(static, "app.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /favicon.svg", s.file(static, "favicon.svg", "image/svg+xml"))
+	mux.HandleFunc("GET /itsavik.svg", s.file(static, "itsavik.svg", "image/svg+xml"))
 
 	mux.HandleFunc("GET /api/auth/status", s.apiPublic(s.handleAuthStatus))
 	mux.HandleFunc("POST /api/auth/login", s.apiPublic(s.handleLogin))
