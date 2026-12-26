@@ -1,0 +1,109 @@
+<!--
+title: Web UI
+nav: Web UI
+description: A local, password-protected browser interface with a treemap of your disk, live scanning, keyboard control, a command palette and three checks for high-risk items.
+-->
+<pre><code class="lang-sh">smarttrash web                         # serves on 127.0.0.1 and opens your browser
+smarttrash web --port 8080 --no-open   # fixed port, print the link instead of opening it</code></pre>
+<p>The web UI offers the same workflow as the terminal UI, with more room to explore. It uses the same configuration, rules, safety guard and history. Stop the server with <kbd>ctrl</kbd><kbd>c</kbd> in the terminal.</p>
+
+<h2>Opening the page</h2>
+<p><code>smarttrash web</code> prints a one-time link such as <code>http://127.0.0.1:47811/#token=…</code> and opens it. The token in the link ties the page to this server run. The page keeps the token for this address, so reloading or opening a new tab works until the server stops.</p>
+<p>If you open the address without the token, the page asks you to paste the link from your terminal. Each run of <code>smarttrash web</code> issues a new link, and links from earlier runs stop working.</p>
+
+<h2 id="sign-in">Sign-in</h2>
+<p>After the link is accepted, the web UI asks for the password of the computer account that started <code>smarttrash web</code>. Nothing about your files is shown until you sign in.</p>
+<table>
+  <thead><tr><th>OS</th><th>How the password is checked</th></tr></thead>
+  <tbody>
+    <tr><td>macOS</td><td>Directory Services, with <code>dscl /Search -authonly</code></td></tr>
+    <tr><td>Linux</td><td>The PAM helper <code>unix_chkpwd</code>, the same one screen lockers use</td></tr>
+    <tr><td>Windows</td><td>The Windows logon API (<code>LogonUser</code>). With a Microsoft account, use its password, not the PIN.</td></tr>
+  </tbody>
+</table>
+<ul>
+  <li><strong>The password is never stored.</strong> It goes from the page to the local server once, is handed to the operating system for checking, and is then discarded. It is never logged or written to disk.</li>
+  <li><strong>Sessions</strong> end after 30 minutes without activity, after 12 hours in total, when you click Sign out, or when the server stops.</li>
+  <li><strong>Lockout.</strong> After 5 wrong passwords, sign-in pauses for 30 seconds. Each further failure doubles the pause, up to 15 minutes. The same counter covers the high-risk checks below.</li>
+</ul>
+<div class="callout"><div><p><strong>Turning sign-in off.</strong> <code>smarttrash web --no-login</code> skips the sign-in screen for single-user machines. The link token is still required. High-risk items still need all three checks, so on a system where SmartTrash cannot verify passwords, they can be removed only from the terminal UI.</p></div></div>
+<p>If SmartTrash cannot verify passwords on your system, for example on a Linux system without <code>unix_chkpwd</code>, <code>smarttrash web</code> refuses to start and explains why. You can then use the terminal UI, or start the web UI with <code>--no-login</code>.</p>
+
+<h2>Layout</h2>
+<p>A sidebar holds the main sections, the detected system and the signed-in account. The top bar shows where you are, a search button for the command palette, and the theme switcher (system, light or dark). On phones and narrow windows, the sidebar becomes a slide-out menu.</p>
+<table>
+  <thead><tr><th>Section</th><th>What it shows</th></tr></thead>
+  <tbody>
+    <tr><td>Overview</td><td>Free and used space on each drive, the space your last scan found, what SmartTrash has cleaned so far, and scan shortcuts: this folder, workspace, home and deep scan</td></tr>
+    <tr><td>Results</td><td>A zoomable treemap, breakdowns by ecosystem, age and risk, and the grouped list of items with a details drawer</td></tr>
+    <tr><td>History</td><td>Every cleanup session with totals, a chart of space reclaimed, and undo and purge</td></tr>
+    <tr><td>Settings</td><td>The full configuration editor, protected paths, appearance and an About panel</td></tr>
+  </tbody>
+</table>
+
+<h2>Scanning</h2>
+<p>Results stream in while the scan runs. The scan view shows elapsed time, folders and files visited, the current folder, a throughput graph and the space found for each ecosystem so far. Stopping a scan keeps everything found up to that point.</p>
+<p>A deep scan covers the whole system. The first one asks you to type <code>scan system</code> to grant permission, once. The server enforces this, not only the page.</p>
+
+<h2>Results</h2>
+<h3>Treemap</h3>
+<p>Each rectangle is an item, sized by the space it would free and colored by risk: green for safe, amber for moderate, pink for caution and hatched gray for view only. Click a rectangle to select it. Click a group label to zoom into that project or ecosystem, and use the breadcrumb or <kbd>z</kbd> to zoom out.</p>
+<h3>Breakdowns</h3>
+<ul>
+  <li><strong>Ecosystems:</strong> space by JavaScript, Python, Rust, caches and so on. Click one to filter.</li>
+  <li><strong>Activity:</strong> a histogram of how long ago each project was last touched. Click a bar to show only items that old.</li>
+  <li><strong>Risk:</strong> a donut chart of safe, moderate, caution and view-only space.</li>
+</ul>
+<h3>List</h3>
+<p>The list groups items by project or ecosystem. Filter pills narrow it by risk, and the search box filters by name or path. Column headers sort by name, size or age, and the header checkbox selects everything visible. The <strong>Select</strong> menu has quick picks: safe items only, items untouched for 90 days, the 10 largest, all, invert and clear.</p>
+<p>Click a row's name to open the details drawer. It shows the full path, the matching rule and the evidence it found, the git state, file count, last activity, the item's share of its project and of the total, and the command that rebuilds it. <strong>Reveal</strong> opens the item in Finder, Explorer or your file manager.</p>
+<h3>Export</h3>
+<p>Export the visible results as CSV or JSON, or copy their paths. CSV cells that start with <code>=</code>, <code>+</code>, <code>-</code> or <code>@</code> are escaped, so a crafted file name cannot become a spreadsheet formula.</p>
+
+<h2>Cleaning</h2>
+<p><strong>Review and clean</strong> lists the selection with its total. Choose Trash or permanent removal; permanent removal requires typing <code>delete</code>. Then each item is confirmed in turn: <strong>Remove</strong>, <strong>Skip</strong>, <strong>Yes to all remaining</strong> or <strong>Stop</strong>. Each confirmation removes exactly one item on the server, after the safety guard has checked it again.</p>
+<h3 id="high-risk">High-risk items: three checks</h3>
+<p>Items rated caution, such as Xcode archives, the Go module cache, Hugging Face models or old installers, are confirmed one at a time and need three checks in a row:</p>
+<ol class="steps-doc">
+  <li><strong>Password.</strong> Enter your account password again. It is checked by the operating system, as at sign-in.</li>
+  <li><strong>Type the name.</strong> Type the item's exact name, as shown in the dialog.</li>
+  <li><strong>Math check.</strong> Answer a question such as <code>7 × 8 + 13</code>. A wrong answer gives you a new question. After three wrong answers, the checks start again from the password.</li>
+</ol>
+<p>The server enforces all three. After the password is accepted, it issues a single-use challenge for that one item, which expires after 5 minutes. A removal request without the matching challenge, name and answer is refused, even if it is sent outside the page.</p>
+
+<h2>History</h2>
+<p>History lists every session with its date, scope, number of items, space freed and what can still be restored. Open a session to see each item. <strong>Undo</strong> restores the session's items from the Trash to their original paths. <strong>Purge</strong> permanently frees the space of items SmartTrash moved to the Trash; you type <code>purge</code> to confirm. On Windows, use the Recycle Bin instead.</p>
+
+<h2>Keyboard shortcuts</h2>
+<p>Press <kbd>?</kbd> in the web UI to see these at any time.</p>
+<h3>Everywhere</h3>
+<dl class="keys">
+  <dt><kbd>⌘</kbd><kbd>K</kbd> or <kbd>Ctrl</kbd><kbd>K</kbd></dt><dd>Command palette: jump to a section, start a scan, change the theme, and more</dd>
+  <dt><kbd>?</kbd></dt><dd>Keyboard shortcuts</dd>
+  <dt><kbd>g</kbd> then <kbd>o</kbd> <kbd>r</kbd> <kbd>h</kbd> <kbd>s</kbd></dt><dd>Go to Overview, Results, History or Settings</dd>
+  <dt><kbd>esc</kbd></dt><dd>Close a dialog, the drawer or the palette</dd>
+</dl>
+<h3>Results</h3>
+<dl class="keys">
+  <dt><kbd>j</kbd><kbd>k</kbd> or <kbd>↓</kbd><kbd>↑</kbd></dt><dd>Move the cursor</dd>
+  <dt><kbd>space</kbd></dt><dd>Select or deselect the item under the cursor</dd>
+  <dt><kbd>enter</kbd></dt><dd>Open the details drawer</dd>
+  <dt><kbd>o</kbd></dt><dd>Reveal in the file manager</dd>
+  <dt><kbd>a</kbd> <kbd>n</kbd> <kbd>i</kbd></dt><dd>Select all, none, or invert</dd>
+  <dt><kbd>A</kbd></dt><dd>Select only safe items</dd>
+  <dt><kbd>/</kbd></dt><dd>Search the results</dd>
+  <dt><kbd>s</kbd></dt><dd>Change the sort order</dd>
+  <dt><kbd>z</kbd></dt><dd>Zoom the treemap out</dd>
+  <dt><kbd>c</kbd></dt><dd>Review and clean the selection</dd>
+  <dt><kbd>r</kbd></dt><dd>Rescan</dd>
+</dl>
+
+<h2>Accessibility</h2>
+<ul>
+  <li>Everything works from the keyboard, with visible focus.</li>
+  <li>Risk is shown by text labels as well as color.</li>
+  <li>Animations stop when your system asks for reduced motion.</li>
+  <li>The light theme meets the same contrast targets as the dark theme.</li>
+</ul>
+
+<p>For the server's security controls, see <a href="/docs/security">Security</a>.</p>

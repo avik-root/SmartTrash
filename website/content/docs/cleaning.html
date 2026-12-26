@@ -1,0 +1,63 @@
+<!--
+title: Cleaning, undo and purge
+nav: Cleaning and undo
+description: How removal works from selection to Trash, why high-risk items need three checks, and how to restore or permanently free the space later.
+-->
+<h2>What happens when you clean</h2>
+<ol class="steps-doc">
+  <li><strong>You select items.</strong> Safe items are usually preselected. Moderate items are preselected only in projects you have not touched within <code>stale_days</code>. Caution items are never preselected, and view-only items cannot be selected.</li>
+  <li><strong>You review the selection</strong> and choose Trash or permanent removal, and per-item or batch confirmation.</li>
+  <li><strong>Each item is confirmed.</strong> With per-item confirmation, the default, you answer yes or no for every item.</li>
+  <li><strong>The guard runs again</strong> just before removal. The path must not have become a symlink, it must be the same filesystem object (inode or file ID), and its markers and rule must still hold. Anything that changed is skipped and reported.</li>
+  <li><strong>The item is moved</strong> to the native Trash, and the move is written to the session journal before and after it happens.</li>
+</ol>
+
+<h2>Risk levels</h2>
+<table>
+  <thead><tr><th>Level</th><th>Meaning</th><th>Examples</th><th>Selection</th></tr></thead>
+  <tbody>
+    <tr><td><span class="risk safe">safe</span></td><td>Regenerated automatically by your tools</td><td><code>.next</code>, <code>__pycache__</code>, <code>~/.npm/_cacache</code>, go-build cache</td><td>Preselected</td></tr>
+    <tr><td><span class="risk moderate">moderate</span></td><td>Needs a reinstall or rebuild</td><td><code>node_modules</code>, <code>.venv</code>, <code>target/</code>, <code>Pods</code></td><td>Preselected only in stale projects</td></tr>
+    <tr><td><span class="risk caution">caution</span></td><td>Expensive or impossible to regenerate</td><td>Xcode archives, Go module cache, Hugging Face models, old installers</td><td>Never preselected; three checks</td></tr>
+    <tr><td>view only</td><td>Managed by the OS or another app</td><td>Simulators, phone backups, <code>/Library/Caches</code>, Docker data</td><td>Cannot be selected; advice shown</td></tr>
+  </tbody>
+</table>
+
+<h2 id="high-risk-items">High-risk items</h2>
+<p>Caution items are always confirmed on their own, even after "yes to all". Before one is removed, SmartTrash asks for three things, in order:</p>
+<ol class="steps-doc">
+  <li><strong>Your account password</strong>, verified by the operating system. It is never stored.</li>
+  <li><strong>The item's name</strong>, typed exactly.</li>
+  <li><strong>The answer to a short arithmetic question</strong>, such as <code>7 × 8 + 13</code>. A wrong answer gives a new question, and three wrong answers start the checks again.</li>
+</ol>
+<p>In the web UI, the server enforces all three: after the password is accepted, it issues a single-use challenge for that one item, which expires after 5 minutes. Wrong passwords count toward the same lockout as sign-in. See <a href="/docs/web-ui#high-risk">Web UI</a>.</p>
+
+<h2>Trash or permanent</h2>
+<p>The default, <code>delete_mode = "trash"</code>, moves items to the system Trash, where they can be restored. Permanent removal frees space immediately but cannot be undone. Choosing it for a cleanup requires typing <code>delete</code>. The permanent remover never follows symlinks, never crosses into another filesystem, and refuses to delete a folder that contains a repository.</p>
+<table>
+  <thead><tr><th>OS</th><th>Where items go</th><th>Restore with</th></tr></thead>
+  <tbody>
+    <tr><td>macOS</td><td><code>~/.Trash</code>, or the volume's <code>.Trashes</code> on other drives, by rename</td><td><code>smarttrash undo</code> or Finder</td></tr>
+    <tr><td>Linux</td><td>FreeDesktop.org Trash: <code>~/.local/share/Trash</code>, or <code>.Trash-&lt;uid&gt;</code> on other drives</td><td><code>smarttrash undo</code> or your file manager</td></tr>
+    <tr><td>Windows</td><td>Recycle Bin, through the Windows shell</td><td>Recycle Bin in Explorer</td></tr>
+  </tbody>
+</table>
+<div class="callout warn"><div><p>If a location has no usable trash, for example a read-only drive, the item fails with <code>no trash available for this location</code>. SmartTrash never silently falls back to permanent deletion.</p></div></div>
+
+<h2>Batch confirmation</h2>
+<p>With <code>confirm_each = false</code>, SmartTrash asks once for the whole selection instead of once per item. Typing <code>delete</code> is required for permanent removal, and for any selection of 10 GB or more. Caution items still get their own confirmation and three checks.</p>
+
+<h2>Undo</h2>
+<pre><code class="lang-sh">smarttrash history          # find the session
+smarttrash undo             # restore the latest session
+smarttrash undo SESSION     # restore a specific one</code></pre>
+<p>Undo moves each item back to its original path. If something now exists at that path, the item is restored next to it with a suffix, such as <code>node_modules (restored 1)</code>, so nothing is overwritten. Items you already emptied from the Trash are reported as no longer restorable. Undo is available in the terminal UI (<kbd>u</kbd> in History) and in the web UI's History section.</p>
+
+<h2>Purge</h2>
+<pre><code class="lang-sh">smarttrash purge                     # all sessions
+smarttrash purge --older-than 720h   # only sessions older than 30 days
+smarttrash purge SESSION             # one session</code></pre>
+<p>Purge permanently deletes items that SmartTrash itself moved to the Trash, and only those. Other things in your Trash are never touched. You confirm before anything is deleted; in the web UI you type <code>purge</code>.</p>
+
+<h2>The journal</h2>
+<p>Every session is recorded in an append-only JSONL journal in the state directory. An entry is written before each operation and another after it, so <code>undo</code> and <code>purge</code> stay accurate even if SmartTrash or the machine stops in the middle of a cleanup. Sessions older than <code>history_days</code> (90 by default) are pruned.</p>

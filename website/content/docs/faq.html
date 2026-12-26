@@ -1,0 +1,54 @@
+<!--
+title: FAQ
+nav: FAQ
+description: Short answers to common questions about safety, recovery, privacy, the web UI sign-in and platform support.
+-->
+<h2>Safety</h2>
+<h3>Does SmartTrash ever delete something without asking?</h3>
+<p>No. Every removal is confirmed in every interface. Commands that can delete refuse to run without an interactive terminal, so a script cannot remove anything by accident.</p>
+<h3>Can it delete my source code?</h3>
+<p>It is designed not to. Only folders that match a rule and have the required evidence are offered. Tracked files are never offered, folders containing a repository are never removed, and <code>.git</code> is protected everywhere. Names such as <code>src</code> cannot even be used in a custom rule.</p>
+<h3>What if a folder changes between the scan and the removal?</h3>
+<p>Each item is checked again just before it is removed. If it became a symlink, was replaced by a different item, or no longer matches its rule, it is skipped and reported.</p>
+<h3>Why does it refuse to run with sudo?</h3>
+<p>It never needs elevation, and running unprivileged lets the operating system protect system files as a final safety layer. For system-owned space, SmartTrash shows the command for you to run.</p>
+
+<h2>Recovery</h2>
+<h3>Can I get my files back?</h3>
+<p>Yes, by default. Items go to the Trash (macOS, Linux) or the Recycle Bin (Windows). On macOS and Linux, <code>smarttrash undo</code> restores a session to the original paths.</p>
+<h3>Then how do I actually free the space?</h3>
+<p>Empty the Trash, or run <code>smarttrash purge</code>, which permanently deletes only items SmartTrash moved there. You can also choose permanent removal for a cleanup, which requires typing <code>delete</code>.</p>
+<h3>Will cleaning break my projects?</h3>
+<p>Everything offered can be regenerated, and each item shows how, such as <code>npm install</code>. Moderate items need a reinstall or rebuild and are not preselected in recently active projects. Caution items are never preselected and need three checks.</p>
+
+<h2>Web UI</h2>
+<h3>Which password does the web UI want?</h3>
+<p>The password of the computer account that started <code>smarttrash web</code>, the one you use to log in or unlock the screen. On Windows with a Microsoft account, use the account password, not the PIN.</p>
+<h3>Is my password stored or sent anywhere?</h3>
+<p>No. It travels from the page to the local server over the loopback interface, is checked by the operating system, and is discarded. It is never logged or written to disk.</p>
+<h3>Can I turn the sign-in off?</h3>
+<p>Yes: <code>smarttrash web --no-login</code>. The link token is still required, and high-risk items still need all three checks.</p>
+<h3>Why three checks for some items?</h3>
+<p>Caution items, such as Xcode archives or downloaded models, are costly or impossible to get back. A password, the typed name and a math answer make sure such a removal is a deliberate decision, not a reflex click.</p>
+<h3>Can someone on my network open the web UI?</h3>
+<p>No. It listens only on <code>127.0.0.1</code>, requires a per-run token and your password, and rejects requests from other origins and host names.</p>
+
+<h2>Privacy</h2>
+<h3>Does SmartTrash collect any data?</h3>
+<p>No. It makes no network requests at all: no telemetry, no update checks, no crash reports and no account.</p>
+<h3>Does this website track me?</h3>
+<p>No. It is a static site with no cookies, analytics or third-party requests. Your OS tab choice is remembered in your browser's local storage only.</p>
+
+<h2>Platforms</h2>
+<h3>Which systems are supported?</h3>
+<p>macOS on Apple silicon and Intel, Linux on amd64 and arm64, and Windows 10 and 11 on amd64 and arm64. WSL is detected and gets Windows protections for <code>/mnt</code> drives.</p>
+<h3>Are there prebuilt binaries?</h3>
+<p>Build from source with Go, which takes under a minute. The binary is static and can be copied to other machines with the same OS and CPU. See <a href="/docs/development#release-builds">release builds</a> for cross-compiling.</p>
+<h3>Does it update itself?</h3>
+<p>No. Pull the repository and rebuild to update.</p>
+
+<h2>Project</h2>
+<h3>Who builds SmartTrash?</h3>
+<p>SmartTrash is designed and developed by itsavik (<a href="https://itsavik.com" rel="noopener">itsavik.com</a>). See <a href="/docs/about">About</a>.</p>
+<h3>Is it free?</h3>
+<p>Yes. It is open source under the MIT License.</p>

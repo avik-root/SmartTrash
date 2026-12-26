@@ -1,0 +1,60 @@
+<!--
+title: Introduction
+nav: Introduction
+description: SmartTrash is a safety-first disk cleaner for developer machines. It finds space that your tools can regenerate and removes it only after you confirm.
+-->
+<p>Developer machines collect gigabytes of material that can be rebuilt: dependency folders, build outputs, virtual environments, compiler caches, package-manager downloads and OS caches. Deleting it by hand is slow and risky. A wrong <code>rm -rf</code> can take something you cannot get back.</p>
+<p>SmartTrash finds that space and tells you what each item is, why it matched and how to rebuild it. It removes nothing until you confirm, and by default it moves items to the system Trash, so you can undo the removal.</p>
+
+<div class="doc-cards">
+  <a href="/docs/quick-start"><b>Quick start</b><span>Install, run your first scan and clean safely in a few minutes.</span></a>
+  <a href="/docs/web-ui"><b>Web UI</b><span>A treemap of your disk, a password-protected sign-in and three checks for high-risk items.</span></a>
+  <a href="/docs/safety"><b>Safety model</b><span>The eight layers every item passes before it is removed.</span></a>
+  <a href="/docs/cli"><b>CLI reference</b><span>Every command, flag and exit code, with scripting examples.</span></a>
+</div>
+
+<h2>What SmartTrash cleans</h2>
+<ul>
+  <li><strong>Project artifacts</strong>, such as <code>node_modules</code>, <code>.next</code>, <code>.venv</code>, <code>__pycache__</code>, <code>target/</code>, <code>.gradle</code>, <code>Pods</code>, <code>.dart_tool</code>, <code>.terraform</code> and Unity <code>Library/</code>.</li>
+  <li><strong>Developer caches</strong> for npm, yarn, pnpm, bun, pip, uv, Poetry, Cargo, Go, Gradle, Maven, NuGet, Composer, CocoaPods, Homebrew, Xcode and more.</li>
+  <li><strong>System and app caches</strong>, which a deep scan finds: per-app caches, stale temp files, logs, crash reports and browser caches.</li>
+  <li><strong>Clutter</strong>, such as <code>.DS_Store</code>, <code>Thumbs.db</code>, debug logs and old installers in Downloads.</li>
+  <li><strong>High-storage folders</strong>, reported view only with advice: simulators, phone backups, Docker data and the largest folders and files on each drive.</li>
+</ul>
+<p>The full list is in <a href="/docs/detection">Detection</a>.</p>
+
+<h2>Design principles</h2>
+<table>
+  <thead><tr><th>Principle</th><th>What it means in practice</th></tr></thead>
+  <tbody>
+    <tr><td>Fail closed</td><td>The OS is identified before anything else. Protected system paths are compiled in. On a system SmartTrash cannot verify, it runs read-only.</td></tr>
+    <tr><td>Allowlist, not denylist</td><td>Only folders matched by a rule with on-disk evidence are offered. <code>node_modules</code> needs a <code>package.json</code> next to it.</td></tr>
+    <tr><td>Explicit consent</td><td>Every removal is confirmed. A whole-system scan needs a one-time typed grant. High-risk items in the web UI need three checks.</td></tr>
+    <tr><td>Reversible by default</td><td>Removal goes to the Trash or Recycle Bin. Each session is journaled, so it can be undone or purged.</td></tr>
+    <tr><td>Self-contained</td><td>A static Go binary with no CGO, no network access, no telemetry and no account.</td></tr>
+  </tbody>
+</table>
+
+<h2>Three interfaces, one engine</h2>
+<table>
+  <thead><tr><th>Interface</th><th>Start it with</th><th>Best for</th></tr></thead>
+  <tbody>
+    <tr><td><a href="/docs/terminal-ui">Terminal UI</a></td><td><code>smarttrash</code></td><td>Fast keyboard-driven cleaning, and setup on first run</td></tr>
+    <tr><td><a href="/docs/web-ui">Web UI</a></td><td><code>smarttrash web</code></td><td>Exploring visually with a treemap, charts and a details panel</td></tr>
+    <tr><td><a href="/docs/cli">CLI</a></td><td><code>smarttrash scan</code> and others</td><td>Reports, JSON output, CI checks and scripts</td></tr>
+  </tbody>
+</table>
+<p>All three use the same configuration, rules, safety guard and history, so a folder protected in one is protected in all of them.</p>
+
+<h2>Supported systems</h2>
+<table>
+  <thead><tr><th></th><th>macOS</th><th>Linux</th><th>Windows</th></tr></thead>
+  <tbody>
+    <tr><td>Versions</td><td>Releases supported by Go 1.27</td><td>Distributions with <code>/etc/os-release</code></td><td>Windows 10 and 11</td></tr>
+    <tr><td>CPU</td><td>Apple silicon and Intel</td><td>amd64 and arm64</td><td>amd64 and arm64</td></tr>
+    <tr><td>Removal goes to</td><td><code>~/.Trash</code> or the volume's <code>.Trashes</code></td><td>FreeDesktop.org Trash</td><td>Recycle Bin</td></tr>
+    <tr><td><code>undo</code> and <code>purge</code></td><td>Yes</td><td>Yes</td><td>Use the Recycle Bin</td></tr>
+  </tbody>
+</table>
+
+<div class="callout tip"><div><p><strong>New here?</strong> Start with the <a href="/docs/quick-start">quick start</a>. A first scan never deletes anything.</p></div></div>

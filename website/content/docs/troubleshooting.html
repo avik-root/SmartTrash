@@ -1,0 +1,59 @@
+<!--
+title: Troubleshooting
+nav: Troubleshooting
+description: Fixes for install, PATH, permission, web UI sign-in and trash problems on macOS, Linux and Windows.
+-->
+<p>Start with <code>smarttrash doctor</code>. It reports the detected system, permissions, configuration and state locations, and most problems show up there.</p>
+
+<h2>Install and PATH</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Resolution</th></tr></thead>
+  <tbody>
+    <tr><td><code>go.mod requires go &gt;= 1.27.4</code></td><td>Your Go is older than the project needs. Update Go as shown in your platform guide, or build with <code>GOTOOLCHAIN=auto</code> (PowerShell: <code>$env:GOTOOLCHAIN = "auto"</code>).</td></tr>
+    <tr><td><code>command not found: smarttrash</code> (macOS, Linux)</td><td><code>~/.local/bin</code> is not on <code>PATH</code>. Follow the PATH step in the <a href="/docs/install-macos#2-build-and-install">macOS</a> or <a href="/docs/install-linux#2-build-and-install">Linux</a> guide, then open a new terminal. Check with <code>which smarttrash</code>.</td></tr>
+    <tr><td><code>'smarttrash' is not recognized</code> (Windows)</td><td>The install folder is not on <code>PATH</code>, or the terminal was opened before <code>PATH</code> changed. Follow the <a href="/docs/install-windows#2-build-and-install">Windows</a> PATH step, reopen the terminal, and check with <code>Get-Command smarttrash</code>.</td></tr>
+    <tr><td>macOS says the binary cannot be opened</td><td>It was copied from elsewhere and is quarantined. Run <code>xattr -d com.apple.quarantine ~/.local/bin/smarttrash</code>, or build it yourself.</td></tr>
+  </tbody>
+</table>
+
+<h2>Running</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Resolution</th></tr></thead>
+  <tbody>
+    <tr><td><code>refusing to run as root/Administrator</code></td><td>Run SmartTrash as your normal user: no <code>sudo</code>, and not from an elevated terminal.</td></tr>
+    <tr><td>Blank screen at startup</td><td>SmartTrash asks the terminal for its background color, with a 600 ms limit. If the screen stays blank, run with <code>--no-anim</code> and report your terminal and <code>$TERM</code>.</td></tr>
+    <tr><td>"Please enlarge the terminal"</td><td>The terminal UI needs at least 60×18 cells.</td></tr>
+    <tr><td>Removal is disabled (read-only)</td><td>SmartTrash could not verify the system, for example a Linux machine with no <code>os-release</code> file. <code>doctor</code> says why.</td></tr>
+    <tr><td>Deep scan finds little on macOS</td><td>Grant Full Disk Access to your terminal (System Settings, then Privacy &amp; Security). <code>doctor</code> reports the current state.</td></tr>
+    <tr><td>A folder you expected is missing</td><td>Run <code>smarttrash rules test PATH</code>. It explains which rule matched or why none did, and whether the path is protected.</td></tr>
+  </tbody>
+</table>
+
+<h2>Web UI</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Resolution</th></tr></thead>
+  <tbody>
+    <tr><td>Browser does not open</td><td>There is no desktop browser handler (on Linux, <code>xdg-open</code> from <code>xdg-utils</code>). Use <code>--no-open</code> and open the printed link yourself.</td></tr>
+    <tr><td>"Connect this tab to SmartTrash"</td><td>The page was opened without the link's token. Paste the whole <code>http://127.0.0.1:…</code> line from your terminal into the box. Each run of <code>smarttrash web</code> issues a new link.</td></tr>
+    <tr><td>"That link is not for this session"</td><td>The link is from an earlier run. Use the one the running <code>smarttrash web</code> printed.</td></tr>
+    <tr><td>"Cannot reach SmartTrash"</td><td>The server has stopped. Start <code>smarttrash web</code> again.</td></tr>
+    <tr><td>Wrong password, although it is correct</td><td>Use the password of the account that started <code>smarttrash web</code>. On Windows with a Microsoft account, use the account password, not the PIN. Check that Caps Lock is off.</td></tr>
+    <tr><td>"Too many attempts, try again in …"</td><td>Five wrong passwords trigger a pause that doubles with each further failure, up to 15 minutes. Wait for the countdown, or restart <code>smarttrash web</code>.</td></tr>
+    <tr><td><code>smarttrash web</code> says passwords cannot be verified</td><td>On Linux, install PAM's <code>unix_chkpwd</code> (package <code>libpam-runtime</code> on Debian and Ubuntu, <code>pam</code> elsewhere). Otherwise use the terminal UI, or start the web UI with <code>--no-login</code>.</td></tr>
+    <tr><td>Signed out unexpectedly</td><td>Sessions end after 30 minutes idle or 12 hours in total. Sign in again; your scan results are kept while the server runs.</td></tr>
+    <tr><td>Remote server over SSH does not load</td><td>Forward the same port number on both ends: <code>ssh -L 8080:127.0.0.1:8080 host</code>, then <code>smarttrash web --port 8080 --no-open</code> on the host.</td></tr>
+  </tbody>
+</table>
+
+<h2>Cleaning</h2>
+<table>
+  <thead><tr><th>Symptom</th><th>Resolution</th></tr></thead>
+  <tbody>
+    <tr><td><code>no trash available for this location</code> (macOS, Linux)</td><td>The drive has no usable trash folder, for example because it is read-only. Skip the item, or choose permanent mode for that cleanup.</td></tr>
+    <tr><td>An item was skipped as "changed into a link since the scan" or "replaced by a different item since the scan"</td><td>The revalidation check found that the path changed after the scan. This is the guard working as intended. Rescan and review the item again.</td></tr>
+    <tr><td><code>undo</code> does nothing on Windows</td><td>The Recycle Bin does not report where it stored items, so restore them from the Recycle Bin in Explorer.</td></tr>
+    <tr><td><code>smarttrash clean</code> exits with code 4 in a script</td><td>Deleting commands need an interactive terminal. Use <code>scan --json</code> or <code>clean --dry-run</code> in scripts.</td></tr>
+  </tbody>
+</table>
+
+<p>Still stuck? <a href="https://github.com/avik-root/SmartTrash/issues" rel="noopener">Open an issue</a> with the output of <code>smarttrash version</code> and <code>smarttrash doctor</code>.</p>

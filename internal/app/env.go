@@ -21,6 +21,13 @@ import (
 // Version is set at build time with -ldflags "-X …/internal/app.Version=…".
 var Version = "1.0.0-dev"
 
+// Author and Repo credit the developer in every interface.
+const (
+	Author = "itsavik"
+	Site   = "https://itsavik.com"
+	Repo   = "https://github.com/avik-root/SmartTrash"
+)
+
 // Env is the shared runtime environment.
 type Env struct {
 	Info     platform.Info

@@ -20,6 +20,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/avik-root/SmartTrash/internal/app"
+	"github.com/avik-root/SmartTrash/internal/auth"
 	"github.com/avik-root/SmartTrash/internal/cleaner"
 	"github.com/avik-root/SmartTrash/internal/config"
 	"github.com/avik-root/SmartTrash/internal/history"
@@ -112,10 +113,11 @@ func newRoot(g *globals) *cobra.Command {
 		Long: "SmartTrash finds regenerable developer junk (node_modules, build outputs, tool caches),\n" +
 			"OS caches and high-storage folders, and lets you clean them interactively.\n" +
 			"It identifies your OS first and never touches system or protected folders.\n" +
-			"It asks before every deletion.",
+			"It asks before every deletion.\n\n" +
+			"Built by " + app.Author + " (" + strings.TrimPrefix(app.Site, "https://") + ") · " + app.Repo,
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Version:       app.Version,
+		Version:       app.Version + " · built by " + app.Author + " · " + strings.TrimPrefix(app.Site, "https://"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !interactive() {
 				return cmd.Help()
@@ -185,7 +187,7 @@ func (f *scanFlags) bind(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.scope, "scope", "", "project | roots | home | system (default: from config; project when paths are given)")
 	cmd.Flags().BoolVar(&f.deep, "deep", false, "deep scan: OS & app caches, high-storage folders, large files (whole system unless --scope is set)")
 	cmd.Flags().BoolVar(&f.global, "global-caches", false, "also check global developer caches")
-	cmd.Flags().StringSliceVar(&f.categories, "category", nil, "only these categories (see `smarttrash rules list`)")
+	cmd.Flags().StringSliceVar(&f.categories, "category", nil, "only these categories, e.g. javascript,python (see: smarttrash rules list)")
 	cmd.Flags().StringSliceVar(&f.rules, "rule", nil, "only these rule ids")
 	cmd.Flags().StringVar(&f.minSize, "min-size", "", "hide items smaller than this (e.g. 50MB)")
 }
@@ -855,16 +857,22 @@ func protectCmd(g *globals) *cobra.Command {
 
 func webCmd(g *globals) *cobra.Command {
 	var port int
-	var noOpen bool
+	var noOpen, noLogin bool
 	cmd := &cobra.Command{
 		Use:   "web",
 		Short: "Open the web UI in your browser (local only)",
 		Long: `Serve the web UI on 127.0.0.1 and open it in the default browser.
 
 The server binds to the loopback interface only and prints a one-time link
-containing a random session token; every API request must carry it. The
-same safety rules, confirmations and history apply as in the terminal UI.
-Stop it with Ctrl+C.`,
+containing a random session token; every API request must carry it.
+
+The page then asks for the password of your account, which the operating
+system verifies; SmartTrash never stores it. Items rated caution need the
+password again, their typed name and a math answer before removal.
+--no-login skips the sign-in (the link and those three checks still apply).
+
+The same safety rules, confirmations and history apply as in the terminal
+UI. Stop it with Ctrl+C.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if port < 0 || port > 65535 {
@@ -876,11 +884,16 @@ Stop it with Ctrl+C.`,
 			}
 			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
-			return web.Serve(ctx, env, web.Options{Port: port, Open: !noOpen, Out: os.Stdout})
+			err = web.Serve(ctx, env, web.Options{Port: port, Open: !noOpen, Out: os.Stdout, Login: !noLogin})
+			if errors.Is(err, web.ErrNoAuth) {
+				return fail(ExitError, "%v\nUse the terminal UI (smarttrash), or start the web UI without sign-in: smarttrash web --no-login", err)
+			}
+			return err
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", 0, "port to listen on (0 picks a free one)")
 	cmd.Flags().BoolVar(&noOpen, "no-open", false, "print the link without opening a browser")
+	cmd.Flags().BoolVar(&noLogin, "no-login", false, "skip the account-password sign-in (single-user machines)")
 	return cmd
 }
 
@@ -924,6 +937,9 @@ func doctorCmd(g *globals) *cobra.Command {
 				ok(*i.FDA, "Full Disk Access", map[bool]string{true: "granted", false: "not granted (some folders are skipped)"}[*i.FDA],
 					"optional: System Settings › Privacy & Security › Full Disk Access › enable your terminal")
 			}
+			authErr := auth.Available()
+			ok(authErr == nil, "Password check", map[bool]string{true: auth.Method() + " (web sign-in and high-risk items)", false: fmt.Sprint(authErr)}[authErr == nil],
+				"the web UI needs --no-login here, and high-risk items can be removed only from the terminal UI")
 			ok(i.GitPath != "", "git", map[bool]string{true: i.GitPath, false: "not found"}[i.GitPath != ""],
 				"install git so SmartTrash can verify generic folders (build/, dist/) are not tracked")
 			var vols []string
@@ -979,6 +995,7 @@ func versionCmd() *cobra.Command {
 	return &cobra.Command{Use: "version", Short: "Print version information", Run: func(cmd *cobra.Command, args []string) {
 		info := platform.Detect()
 		fmt.Printf("smarttrash %s (rules %s) · %s %s %s\n", app.Version, rules.CatalogVersion, info.OSName, info.Version, info.Arch)
+		fmt.Printf("Built by %s · %s · %s\n", app.Author, app.Site, app.Repo)
 	}}
 }
 

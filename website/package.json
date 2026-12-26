@@ -1,0 +1,35 @@
+{
+  "name": "smarttrash-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Website and documentation for SmartTrash, built by itsavik (itsavik.com). React, Vite and Motion, prerendered to static HTML.",
+  "author": "itsavik (https://itsavik.com)",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && vite build --ssr src/entry-server.tsx --outDir .ssr && node scripts/prerender.mjs",
+    "serve": "node scripts/serve.mjs",
+    "preview": "npm run build && node scripts/serve.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.0",
+    "@fontsource-variable/space-grotesk": "6.0.0",
+    "motion": "15.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

@@ -1,0 +1,43 @@
+<!--
+title: About SmartTrash and its developer
+nav: About the developer
+description: SmartTrash is designed and developed by itsavik as a free, open-source project under the MIT License.
+-->
+<div class="dev-card">
+  <div class="dev-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 7-5 5 5 5"/><path d="m16 7 5 5-5 5"/><path d="m13.5 4-3 16"/></svg></div>
+  <div>
+    <span class="eyebrow">Developer</span>
+    <h2 id="itsavik">itsavik</h2>
+    <p>Designer and developer of SmartTrash: the rules engine, the safety guard, the terminal UI, the web UI and this website. Find more at <a href="https://itsavik.com" rel="noopener">itsavik.com</a>.</p>
+  </div>
+</div>
+
+<h2>The project</h2>
+<p>SmartTrash answers a question that is surprisingly hard to answer safely: <em>what on this disk can I delete without regretting it?</em> Developer machines fill up with dependency folders, build outputs and caches. Each one is easy to rebuild, but they sit next to things that cannot be rebuilt at all.</p>
+<p>The answer is a tool that is careful by default. It works from an allowlist, requires evidence, checks git, re-verifies before it removes anything, and uses the Trash. It asks before every removal, and asks three times when the stakes are high.</p>
+
+<h2>Where to find it</h2>
+<table>
+  <thead><tr><th></th><th>Link</th></tr></thead>
+  <tbody>
+    <tr><td>Developer</td><td><a href="https://itsavik.com" rel="noopener">itsavik.com</a></td></tr>
+    <tr><td>Source code</td><td><a href="https://github.com/avik-root/SmartTrash" rel="noopener">github.com/avik-root/SmartTrash</a></td></tr>
+    <tr><td>Issues and ideas</td><td><a href="https://github.com/avik-root/SmartTrash/issues" rel="noopener">GitHub issues</a></td></tr>
+    <tr><td>Security reports</td><td><a href="https://github.com/avik-root/SmartTrash/security" rel="noopener">GitHub security advisories</a></td></tr>
+    <tr><td>License</td><td><a href="https://github.com/avik-root/SmartTrash/blob/main/LICENSE" rel="noopener">MIT License</a></td></tr>
+  </tbody>
+</table>
+
+<h2>Credits in the tool</h2>
+<p>The developer credit appears in each interface:</p>
+<ul>
+  <li><code>smarttrash version</code> and <code>smarttrash --help</code> print it, with <code>itsavik.com</code>.</li>
+  <li>The terminal UI shows it on the dashboard and in the help screen.</li>
+  <li>The web UI shows it in the sidebar and in Settings, under About.</li>
+</ul>
+
+<h2>Built with</h2>
+<p>Go, with <a href="https://github.com/charmbracelet/bubbletea" rel="noopener">Bubble Tea</a>, <a href="https://github.com/charmbracelet/bubbles" rel="noopener">Bubbles</a> and <a href="https://github.com/charmbracelet/lipgloss" rel="noopener">Lip Gloss</a> for the terminal UI, <a href="https://github.com/spf13/cobra" rel="noopener">Cobra</a> for the CLI, <a href="https://github.com/pelletier/go-toml" rel="noopener">go-toml</a> for configuration and <a href="https://github.com/bmatcuk/doublestar" rel="noopener">doublestar</a> for patterns. The web UI uses plain HTML, CSS and JavaScript with no frameworks, embedded in the binary. This website is built with <a href="https://react.dev" rel="noopener">React</a>, <a href="https://vite.dev" rel="noopener">Vite</a> and <a href="https://motion.dev" rel="noopener">Motion</a>, prerendered to static HTML, with design guidance from <a href="https://github.com/nextlevelbuilder/ui-ux-pro-max-skill" rel="noopener">UI UX Pro Max</a>.</p>
+
+<h2>Contributing</h2>
+<p>Bug reports, rule suggestions for ecosystems you use, and pull requests are welcome. See <a href="/docs/development">Development</a> to get started.</p>

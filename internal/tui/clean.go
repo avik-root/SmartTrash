@@ -184,7 +184,8 @@ type cleanModel struct {
 	confirmEach bool
 	yesAll      bool
 
-	asking  bool // waiting for y/n/a/q on the current item
+	asking  bool          // waiting for y/n/a/q on the current item
+	guard   *cautionGuard // the three checks for a caution item, when active
 	working bool
 	typing  bool // batch confirmation input
 	batchOK bool
@@ -318,7 +319,44 @@ func (c *cleanModel) finish(m *model) tea.Cmd {
 	return nil
 }
 
+// confirmItem removes the current item, after the three checks if it is
+// rated caution.
+func (c *cleanModel) confirmItem() tea.Cmd {
+	it := c.queue[c.idx]
+	if it.Risk == rules.Caution {
+		c.guard = newCautionGuard(it)
+		return textinput.Blink
+	}
+	return c.run(it)
+}
+
+func (c *cleanModel) updateGuard(m *model, msg tea.Msg) tea.Cmd {
+	if k, ok := msg.(tea.KeyMsg); ok && k.String() == "esc" && !c.guard.checking {
+		c.guard = nil // back to the y/n question
+		return nil
+	}
+	done, skip, cmd := c.guard.update(msg)
+	switch {
+	case done:
+		c.guard = nil
+		return c.run(c.queue[c.idx])
+	case skip != "":
+		c.guard = nil
+		m.notify(c.queue[c.idx].Name+" skipped: "+skip, true)
+		c.skip(m, "skipped: "+skip)
+		c.asking = false
+		return tea.Batch(c.prog.SetPercent(float64(c.idx)/float64(len(c.queue))), c.next(m))
+	}
+	return cmd
+}
+
 func (c *cleanModel) update(m *model, msg tea.Msg) tea.Cmd {
+	if c.guard != nil {
+		switch msg.(type) {
+		case tea.KeyMsg, guardCheckedMsg:
+			return c.updateGuard(m, msg)
+		}
+	}
 	switch msg := msg.(type) {
 	case progress.FrameMsg:
 		pm, cmd := c.prog.Update(msg)
@@ -379,7 +417,7 @@ func (c *cleanModel) update(m *model, msg tea.Msg) tea.Cmd {
 		if c.asking {
 			switch key {
 			case "y", "Y":
-				return c.run(c.queue[c.idx])
+				return c.confirmItem()
 			case "n", "N", "s":
 				c.skip(m, "skipped by you")
 				cmd := c.prog.SetPercent(float64(c.idx) / float64(len(c.queue)))
@@ -387,7 +425,7 @@ func (c *cleanModel) update(m *model, msg tea.Msg) tea.Cmd {
 				return tea.Batch(cmd, c.next(m))
 			case "a", "A":
 				c.yesAll = true
-				return c.run(c.queue[c.idx])
+				return c.confirmItem()
 			case "q", "esc":
 				c.asking = false
 				c.stopped = true
@@ -431,6 +469,8 @@ func (c *cleanModel) view(m *model) string {
 			text += "\n\n" + sModer.Render("Caution items will still be confirmed one by one.")
 		}
 		b.WriteString(center(card.Render(text), m.w) + "\n")
+	case c.guard != nil:
+		b.WriteString(c.guard.view(m, min(84, m.w-6)) + "\n")
 	case c.asking && c.idx < len(c.queue):
 		b.WriteString(c.askCard(m) + "\n")
 	case c.working && c.idx < len(c.queue):
@@ -502,6 +542,7 @@ func (c *cleanModel) askCard(m *model) string {
 	}
 	if it.Risk == rules.Caution {
 		t.WriteString(sWarn.Render("Caution: this may be expensive or impossible to regenerate.") + "\n")
+		t.WriteString(sDim.Render("Removing it needs your password, its typed name and a math check.") + "\n")
 	}
 	action := sOK.Render("→ will be moved to the " + trashName(m.env.Info))
 	if c.mode == cleaner.ModePermanent {

@@ -165,7 +165,8 @@ func (d *dashModel) view(m *model) string {
 		b.WriteString(pad + line + "\n")
 	}
 	tag := "developer junk cleaner · safety first · asks before every deletion"
-	b.WriteString(center(sweepText(tag, m.frame/2, m.anim), m.w) + "\n\n")
+	b.WriteString(center(sweepText(tag, m.frame/2, m.anim), m.w) + "\n")
+	b.WriteString(center(sFaint.Render("built by ")+sKey.Render(app.Author)+sFaint.Render(" · "+strings.TrimPrefix(app.Site, "https://")), m.w) + "\n\n")
 
 	i := m.env.Info
 	osName := i.OSName + " " + i.Version

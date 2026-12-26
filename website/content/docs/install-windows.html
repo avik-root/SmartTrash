@@ -1,0 +1,94 @@
+<!--
+title: Install on Windows
+nav: Windows
+description: Install Go with winget or the MSI installer, build smarttrash.exe, add it to your PATH, and clean with the Recycle Bin as a safety net.
+-->
+<p>The commands below are for PowerShell. Windows Terminal is recommended for full color and Unicode rendering. It is built into Windows 11 and available from the Microsoft Store on Windows 10.</p>
+
+<h2>Requirements</h2>
+<table>
+  <thead><tr><th>Item</th><th>Requirement</th></tr></thead>
+  <tbody>
+    <tr><td>Windows</td><td>Windows 10 or 11</td></tr>
+    <tr><td>CPU</td><td>amd64 or arm64</td></tr>
+    <tr><td>Go</td><td>1.27.4 or later, for building only</td></tr>
+    <tr><td>Git</td><td>Recommended</td></tr>
+    <tr><td>Account</td><td>A normal user. Do not use a terminal opened with "Run as administrator".</td></tr>
+  </tbody>
+</table>
+
+<h2>1. Install Go</h2>
+<h3>With winget</h3>
+<pre><code class="lang-powershell">winget install --id GoLang.Go -e
+winget install --id Git.Git -e</code></pre>
+<h3>With the official installer</h3>
+<ol class="steps-doc">
+  <li>Run <code>$env:PROCESSOR_ARCHITECTURE</code> to find your CPU: <code>AMD64</code> or <code>ARM64</code>.</li>
+  <li>From <a href="https://go.dev/dl/" rel="noopener">go.dev/dl</a>, download <code>go1.27.4.windows-amd64.msi</code> or <code>go1.27.4.windows-arm64.msi</code>, or a newer release.</li>
+  <li>Run the installer. It installs Go to <code>C:\Program Files\Go</code> and adds it to <code>PATH</code>.</li>
+  <li>If you do not have Git, install it from <a href="https://git-scm.com/download/win" rel="noopener">git-scm.com</a>.</li>
+</ol>
+<p>Close and reopen the terminal so it picks up the new <code>PATH</code>, then check:</p>
+<pre><code class="lang-powershell">go version          # go version go1.27.4 windows/amd64, or newer
+git --version</code></pre>
+
+<h2>2. Build and install</h2>
+<pre><code class="lang-powershell">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+$bin = "$env:LOCALAPPDATA\Programs\smarttrash"
+New-Item -ItemType Directory -Force -Path $bin | Out-Null
+go build -o "$bin\smarttrash.exe" .\cmd\smarttrash</code></pre>
+<p>Add that folder to your user <code>PATH</code>. Avoid <code>setx PATH</code>, which cuts values longer than 1024 characters.</p>
+<pre><code class="lang-powershell">$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (($userPath -split ';') -notcontains $bin) {
+    [Environment]::SetEnvironmentVariable("Path", "$userPath;$bin", "User")
+}</code></pre>
+<p>Close and reopen the terminal, then verify the install:</p>
+<pre><code class="lang-powershell">smarttrash version
+smarttrash doctor</code></pre>
+<p>A binary you build yourself has no "downloaded from the internet" mark, so SmartScreen does not prompt. If you copy in a downloaded <code>smarttrash.exe</code>, run <code>Unblock-File</code> on it first.</p>
+
+<h2>3. Use it</h2>
+<pre><code class="lang-powershell">smarttrash                   # terminal UI; the setup wizard runs on first launch
+smarttrash web               # web UI in your default browser
+smarttrash scan "$HOME\code" # report only; deletes nothing</code></pre>
+<div class="callout warn"><div><p><strong>Run without administrator rights.</strong> SmartTrash refuses to run elevated (exit code <code>4</code>) and never needs elevation.</p></div></div>
+
+<h3>Where removed items go</h3>
+<p>Items go to the Recycle Bin through the Windows shell. If an item is too large for the Recycle Bin, Windows asks before deleting it permanently. To restore an item, open the Recycle Bin in Explorer and choose Restore. <code>smarttrash undo</code> and <code>smarttrash purge</code> do not apply on Windows, because the Recycle Bin does not report where it stored an item.</p>
+
+<h3>Paths</h3>
+<p>Local drive paths (<code>C:\…</code>, <code>D:\…</code>) are supported. Network paths (<code>\\server\share</code>) are not. A drive root such as <code>D:\</code> counts as a whole drive, so scanning it needs the deep-scan permission.</p>
+
+<h3>What a deep scan adds</h3>
+<ul>
+  <li><strong>Removable after confirmation:</strong> <code>%TEMP%</code> entries untouched for 7 days, and under <code>%LOCALAPPDATA%</code> the Internet cache, crash dumps, Windows Error Reporting files, and DirectX, NVIDIA and AMD shader caches. Chrome, Edge, Brave and Firefox caches are included too; close the browser first. History, passwords and cookies are never touched.</li>
+  <li><strong>View only:</strong> <code>C:\Windows\Temp</code>, <code>C:\Windows\SoftwareDistribution\Download</code>, <code>C:\Windows\Logs\CBS</code> and <code>C:\Windows.old</code>. To clean these, use Settings, then System, then Storage, then Temporary files, or run <code>cleanmgr</code> as administrator.</li>
+</ul>
+
+<h3>Always protected</h3>
+<p><code>C:\Windows</code>, <code>Program Files</code>, <code>ProgramData</code>, your OneDrive folder, other users' profiles, and system items on each drive such as <code>$Recycle.Bin</code>, <code>System Volume Information</code> and <code>pagefile.sys</code>. Inside <code>AppData</code>, only known cache folders can be removed.</p>
+
+<h3>Web UI sign-in</h3>
+<p>The web UI verifies your Windows account password with the system logon API (<code>LogonUser</code>). For Microsoft accounts, use the account password, not the PIN. The password is checked by Windows and never stored. See <a href="/docs/web-ui#sign-in">Web UI sign-in</a>.</p>
+
+<h2>Files</h2>
+<table>
+  <thead><tr><th>What</th><th>Path</th></tr></thead>
+  <tbody>
+    <tr><td>Configuration</td><td><code>%APPDATA%\smarttrash\config.toml</code></td></tr>
+    <tr><td>History and state</td><td><code>%LOCALAPPDATA%\smarttrash\</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Update or uninstall</h2>
+<pre><code class="lang-powershell"># Update: pull, then rebuild over the installed binary
+cd SmartTrash; git pull
+go build -o "$env:LOCALAPPDATA\Programs\smarttrash\smarttrash.exe" .\cmd\smarttrash
+
+# Uninstall: remove the binary and its PATH entry, then the settings and history
+$bin = "$env:LOCALAPPDATA\Programs\smarttrash"
+Remove-Item $bin -Recurse -Force
+$p = ([Environment]::GetEnvironmentVariable("Path", "User") -split ';' | Where-Object { $_ -and $_ -ne $bin }) -join ';'
+[Environment]::SetEnvironmentVariable("Path", $p, "User")
+Remove-Item "$env:APPDATA\smarttrash", "$env:LOCALAPPDATA\smarttrash" -Recurse -ErrorAction SilentlyContinue</code></pre>

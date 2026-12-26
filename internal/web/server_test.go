@@ -23,9 +23,10 @@ import (
 const testToken = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 type harness struct {
-	t   *testing.T
-	srv *httptest.Server
-	s   *Server
+	t       *testing.T
+	srv     *httptest.Server
+	s       *Server
+	session string // sent as X-SmartTrash-Session when set
 }
 
 // newHarness starts the web UI on a test listener with config and state in
@@ -44,7 +45,7 @@ func newHarness(t *testing.T, cwd string) *harness {
 	env.Cfg = cfg
 
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Server{env: env, token: testToken, cwd: cwd, base: ctx}
+	s := &Server{env: env, token: testToken, cwd: cwd, base: ctx, auth: newAuthState()}
 	srv := httptest.NewServer(s.routes())
 	u, _ := url.Parse(srv.URL)
 	s.port, _ = strconv.Atoi(u.Port())
@@ -72,6 +73,9 @@ func (h *harness) do(method, path, body string, edit func(*http.Request)) reply 
 		h.t.Fatal(err)
 	}
 	req.Header.Set("X-SmartTrash-Token", testToken)
+	if h.session != "" {
+		req.Header.Set(sessionHeader, h.session)
+	}
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("Origin", h.srv.URL)

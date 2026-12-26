@@ -1,0 +1,116 @@
+<!--
+title: Install on Linux
+nav: Linux
+description: Install Go from the official release or your distribution, build a static SmartTrash binary, and use it locally, over SSH or in WSL.
+-->
+<h2>Requirements</h2>
+<table>
+  <thead><tr><th>Item</th><th>Requirement</th></tr></thead>
+  <tbody>
+    <tr><td>Distribution</td><td>Any with <code>/etc/os-release</code> or <code>/usr/lib/os-release</code>. Without either, SmartTrash cannot verify the system and runs read-only.</td></tr>
+    <tr><td>CPU</td><td>amd64 or arm64</td></tr>
+    <tr><td>Go</td><td>1.27.4 or later, for building only</td></tr>
+    <tr><td>Git</td><td>Recommended</td></tr>
+    <tr><td>Web UI sign-in</td><td><code>unix_chkpwd</code>, which ships with PAM (<code>libpam-runtime</code>, <code>pam</code>) on most distributions</td></tr>
+  </tbody>
+</table>
+
+<h2>1. Install Go</h2>
+<h3>Official release (recommended)</h3>
+<p>Distribution packages often lag behind the Go version this project needs.</p>
+<pre><code class="lang-sh">uname -m                          # x86_64 means amd64, aarch64 means arm64
+GO_VERSION=1.27.4                 # or the latest release listed on https://go.dev/dl/
+GO_ARCH=amd64                     # or arm64
+curl -fLO "https://go.dev/dl/go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
+sudo rm -rf /usr/local/go         # removes any previous Go installed at this location
+sudo tar -C /usr/local -xzf "go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
+rm "go${GO_VERSION}.linux-${GO_ARCH}.tar.gz"
+echo 'export PATH="$PATH:/usr/local/go/bin"' >> ~/.profile
+source ~/.profile
+go version</code></pre>
+<p><code>~/.profile</code> is read by login shells. If a new terminal still cannot find <code>go</code>, add the same <code>export</code> line to <code>~/.bashrc</code> or <code>~/.zshrc</code>.</p>
+<h3>Distribution package</h3>
+<table>
+  <thead><tr><th>Distribution</th><th>Command</th></tr></thead>
+  <tbody>
+    <tr><td>Debian, Ubuntu, Linux Mint</td><td><code>sudo apt install golang-go git</code></td></tr>
+    <tr><td>Fedora, RHEL</td><td><code>sudo dnf install golang git</code></td></tr>
+    <tr><td>Arch, Manjaro</td><td><code>sudo pacman -S go git</code></td></tr>
+    <tr><td>openSUSE</td><td><code>sudo zypper install go git</code></td></tr>
+    <tr><td>Any distribution with snapd</td><td><code>sudo snap install go --classic</code></td></tr>
+  </tbody>
+</table>
+<div class="callout"><div><p>If <code>go version</code> reports a version older than 1.27.4, put <code>GOTOOLCHAIN=auto</code> in front of the build command and Go downloads the required toolchain.</p></div></div>
+
+<h2>2. Build and install</h2>
+<pre><code class="lang-sh">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+mkdir -p ~/.local/bin
+CGO_ENABLED=0 go build -o ~/.local/bin/smarttrash ./cmd/smarttrash</code></pre>
+<p><code>CGO_ENABLED=0</code> produces a static binary with no libc dependency. You can copy it to other Linux machines with the same CPU architecture.</p>
+<p>On many distributions, including Debian, Ubuntu and Fedora, the default profile adds <code>~/.local/bin</code> to <code>PATH</code> once the folder exists. Start a new login session and check with <code>echo $PATH</code>. If it is missing, add it yourself:</p>
+<pre><code class="lang-sh">echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc    # zsh: ~/.zshrc
+source ~/.bashrc
+# fish: fish_add_path ~/.local/bin</code></pre>
+<p>Verify the install:</p>
+<pre><code class="lang-sh">smarttrash version
+smarttrash doctor</code></pre>
+
+<h2>3. Use it</h2>
+<pre><code class="lang-sh">smarttrash                # terminal UI; the setup wizard runs on first launch
+smarttrash web            # web UI in your default browser
+smarttrash scan ~/code    # report only; deletes nothing</code></pre>
+<div class="callout warn"><div><p><strong>Run as your normal user, not with sudo.</strong> SmartTrash refuses to run as root (exit code <code>4</code>) and never needs elevation. For system-owned space, it reports the command to run yourself.</p></div></div>
+
+<h3>Where removed items go</h3>
+<p>Items go to the FreeDesktop.org Trash in <code>~/.local/share/Trash</code> (or <code>$XDG_DATA_HOME/Trash</code>), so they appear in GNOME Files, Dolphin and other file managers and can be restored there. On other drives, SmartTrash uses that drive's <code>.Trash/&lt;uid&gt;</code> or <code>.Trash-&lt;uid&gt;</code> folder. If a location has no usable trash, the item fails with <code>no trash available for this location</code>. SmartTrash never silently falls back to permanent deletion.</p>
+
+<h3>What a deep scan adds</h3>
+<p>Removable after confirmation: per-app folders in <code>~/.cache</code> (<code>$XDG_CACHE_HOME</code>), and your own files in <code>/tmp</code> untouched for 7 days. X11, systemd, tmux and ssh sockets are skipped. It also reports system-managed space, view only, with the command to free it:</p>
+<table>
+  <thead><tr><th>Item</th><th>Path</th><th>Command to free it</th></tr></thead>
+  <tbody>
+    <tr><td>Package manager cache</td><td><code>/var/cache/apt/archives</code>, <code>/var/cache/pacman/pkg</code>, <code>/var/cache/dnf</code></td><td><code>sudo apt-get clean</code>, <code>sudo pacman -Sc</code>, <code>sudo dnf clean all</code></td></tr>
+    <tr><td>systemd journal</td><td><code>/var/log/journal</code></td><td><code>sudo journalctl --vacuum-size=200M</code></td></tr>
+    <tr><td>Snap revisions</td><td><code>/var/lib/snapd/snaps</code></td><td><code>sudo snap set system refresh.retain=2</code></td></tr>
+    <tr><td>Docker data</td><td><code>/var/lib/docker</code></td><td><code>docker system df</code>, then <code>docker system prune</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Always protected</h3>
+<p><code>/etc</code>, <code>/usr</code>, <code>/var</code>, <code>/boot</code>, <code>/proc</code>, <code>/opt</code>, <code>/snap</code>, <code>/nix</code>, <code>~/snap</code>, Flatpak app data (<code>~/.var/app</code>), keyrings and your Trash folder, among others. In <code>/tmp</code>, only your own stale entries can be removed.</p>
+
+<h3>Web UI sign-in</h3>
+<p>The web UI verifies your account password with <code>unix_chkpwd</code>, the PAM helper that screen lockers use. It checks only the account that is running SmartTrash, and the password is never stored. If no helper is found, <code>smarttrash web</code> explains how to continue. See <a href="/docs/web-ui#sign-in">Web UI sign-in</a>.</p>
+
+<h2>Remote machines over SSH</h2>
+<p>The web UI listens only on the remote host's loopback, so forward the port over SSH. Use the same port number on both ends, because the server accepts only requests addressed to <code>127.0.0.1:&lt;port&gt;</code> or <code>localhost:&lt;port&gt;</code>:</p>
+<pre><code class="lang-sh">ssh -L 8080:127.0.0.1:8080 user@server    # on your computer
+smarttrash web --port 8080 --no-open      # on the server, inside that SSH session</code></pre>
+<p>Then open the printed link in your local browser.</p>
+
+<h2>WSL, containers and headless systems</h2>
+<ul>
+  <li><strong>WSL</strong> is detected automatically. Drives under <code>/mnt/&lt;drive&gt;</code> get the Windows protections and are skipped unless you include them.</li>
+  <li><strong>Containers.</strong> Inside Docker or Podman, only the container's filesystem is visible.</li>
+  <li><strong>No desktop.</strong> Reveal and <code>smarttrash web</code> use <code>xdg-open</code>. Without a desktop session or <code>xdg-utils</code>, run <code>smarttrash web --no-open</code> and open the printed link yourself.</li>
+</ul>
+
+<h2>Files</h2>
+<table>
+  <thead><tr><th>What</th><th>Path</th></tr></thead>
+  <tbody>
+    <tr><td>Configuration</td><td><code>~/.config/smarttrash/config.toml</code> (<code>$XDG_CONFIG_HOME</code>)</td></tr>
+    <tr><td>History and state</td><td><code>~/.local/state/smarttrash/</code> (<code>$XDG_STATE_HOME</code>)</td></tr>
+  </tbody>
+</table>
+
+<h2>Update or uninstall</h2>
+<pre><code class="lang-sh"># Update: pull, then rebuild over the installed binary
+cd SmartTrash && git pull
+CGO_ENABLED=0 go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+
+# Uninstall: remove the binary, then the settings and history
+rm ~/.local/bin/smarttrash
+rm -rf ~/.config/smarttrash ~/.local/state/smarttrash</code></pre>
+<p>If you set <code>XDG_CONFIG_HOME</code> or <code>XDG_STATE_HOME</code>, remove the <code>smarttrash</code> folders there instead.</p>

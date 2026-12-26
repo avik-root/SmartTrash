@@ -1,0 +1,74 @@
+<!--
+title: Quick start
+nav: Quick start
+description: Install SmartTrash, run a scan that deletes nothing, then clean with confirmation and undo it if you change your mind.
+-->
+<h2>1. Install</h2>
+<p>SmartTrash is built from source with Go 1.27.4 or later. If you do not have Go yet, the platform guides walk you through it: <a href="/docs/install-macos">macOS</a>, <a href="/docs/install-linux">Linux</a> and <a href="/docs/install-windows">Windows</a>.</p>
+<div class="tabs" data-tabs data-sync="os">
+  <div class="tab-list" role="tablist" aria-label="Operating system">
+    <button type="button" role="tab" data-tab="macos" aria-selected="true">macOS</button>
+    <button type="button" role="tab" data-tab="linux" aria-selected="false">Linux</button>
+    <button type="button" role="tab" data-tab="windows" aria-selected="false">Windows</button>
+  </div>
+  <div class="tab-panel" role="tabpanel" data-panel="macos">
+<pre><code class="lang-sh">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+mkdir -p ~/.local/bin
+go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc</code></pre>
+  </div>
+  <div class="tab-panel" role="tabpanel" data-panel="linux" hidden>
+<pre><code class="lang-sh">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+mkdir -p ~/.local/bin
+CGO_ENABLED=0 go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+# if ~/.local/bin is not on PATH yet:
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc</code></pre>
+  </div>
+  <div class="tab-panel" role="tabpanel" data-panel="windows" hidden>
+<pre><code class="lang-powershell">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+$bin = "$env:LOCALAPPDATA\Programs\smarttrash"
+New-Item -ItemType Directory -Force -Path $bin | Out-Null
+go build -o "$bin\smarttrash.exe" .\cmd\smarttrash
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (($userPath -split ';') -notcontains $bin) { [Environment]::SetEnvironmentVariable("Path", "$userPath;$bin", "User") }
+# close and reopen the terminal</code></pre>
+  </div>
+</div>
+<p>Check that it works:</p>
+<pre><code class="lang-sh">smarttrash version
+smarttrash doctor</code></pre>
+<p><code>doctor</code> reports the detected system, permissions (such as Full Disk Access on macOS) and the configuration file in use.</p>
+
+<h2>2. Run the setup wizard</h2>
+<pre><code class="lang-sh">smarttrash</code></pre>
+<p>The first launch opens a short wizard. It:</p>
+<ol class="steps-doc">
+  <li>Shows the detected OS, version and architecture, and loads that system's protection tables.</li>
+  <li>Picks a default scan scope. Workspace folders such as <code>~/code</code> or <code>~/Projects</code> are discovered automatically, and you can change them.</li>
+  <li>Optionally grants whole-system scanning. You type <code>scan system</code> to grant it, and you can skip this.</li>
+  <li>Sets removal preferences: Trash or permanent, and confirmation for each item or for each batch.</li>
+</ol>
+<p>Run it again at any time with <code>smarttrash setup</code>, or write safe defaults without questions with <code>smarttrash setup --defaults</code>.</p>
+
+<h2>3. Look before you clean</h2>
+<p>A scan only reports. It never deletes anything, so it is a safe way to see what SmartTrash would offer:</p>
+<pre><code class="lang-sh">smarttrash scan ~/code          # one folder
+smarttrash scan                 # your configured workspace folders
+smarttrash scan --deep          # OS caches and high-storage folders too (needs the system grant)</code></pre>
+
+<h2>4. Clean, with confirmation</h2>
+<p>Open the interactive cleaner in the terminal or in the browser:</p>
+<pre><code class="lang-sh">smarttrash            # terminal UI
+smarttrash web        # web UI; sign in with your computer account password</code></pre>
+<p>Select items with <kbd>space</kbd> (or the checkboxes in the browser), then press <kbd>enter</kbd> (or <strong>Review and clean</strong>). Each item is confirmed before it moves to the Trash. High-risk items, rated <em>caution</em>, are always confirmed one at a time. In the web UI they also need your password, the item's name and a short math question.</p>
+
+<h2>5. Undo if you need to</h2>
+<pre><code class="lang-sh">smarttrash history              # list sessions
+smarttrash undo                 # restore the latest session (macOS, Linux)
+smarttrash purge --older-than 168h   # free the space for good, only for items SmartTrash moved</code></pre>
+<p>On Windows, restore items from the Recycle Bin in Explorer.</p>
+
+<div class="callout"><div><p><strong>Next steps.</strong> Learn the keys in the <a href="/docs/terminal-ui">terminal UI</a>, read how the <a href="/docs/web-ui">web UI</a> sign-in works, or see exactly <a href="/docs/safety">what SmartTrash refuses to touch</a>.</p></div></div>

@@ -10,6 +10,9 @@
 //     rebinding) and, when present, so must Origin;
 //   - API writes require Content-Type: application/json, so browsers will
 //     not send them cross-origin without a preflight, which we never allow;
+//   - unless started with --no-login, the page must sign in with the
+//     account password (verified by the OS) and then carry a session ID in
+//     X-SmartTrash-Session; see auth.go;
 //   - a strict Content-Security-Policy forbids inline and third-party code;
 //   - deletion is only possible by the ID of an item from the server's own
 //     scan results; the browser can never name a path to delete, and every
@@ -38,6 +41,7 @@ import (
 	"time"
 
 	"github.com/avik-root/SmartTrash/internal/app"
+	"github.com/avik-root/SmartTrash/internal/auth"
 )
 
 //go:embed static
@@ -45,10 +49,15 @@ var staticFiles embed.FS
 
 // Options configures Serve.
 type Options struct {
-	Port int       // 0 picks a free port
-	Open bool      // open the browser
-	Out  io.Writer // where the URL is printed
+	Port  int       // 0 picks a free port
+	Open  bool      // open the browser
+	Out   io.Writer // where the URL is printed
+	Login bool      // require the account password before anything is shown
 }
+
+// ErrNoAuth is returned by Serve when sign-in is required but this system
+// offers no way to verify passwords.
+var ErrNoAuth = errors.New("the web UI signs you in with your account password, but SmartTrash cannot verify passwords on this system")
 
 // Server holds the web UI state. One scan and one cleanup at a time.
 type Server struct {
@@ -57,6 +66,12 @@ type Server struct {
 	port  int
 	cwd   string
 	base  context.Context
+
+	login      bool       // sign-in required
+	verify     verifyFunc // nil when passwords cannot be verified
+	authUser   string
+	authMethod string
+	auth       *authState
 
 	mu       sync.Mutex
 	scan     *scanJob
@@ -68,6 +83,10 @@ type Server struct {
 
 // Serve runs the web UI until ctx is cancelled.
 func Serve(ctx context.Context, env *app.Env, o Options) error {
+	availErr := auth.Available()
+	if o.Login && availErr != nil {
+		return fmt.Errorf("%w (%v)", ErrNoAuth, availErr)
+	}
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(o.Port)))
 	if err != nil {
 		return fmt.Errorf("cannot listen on 127.0.0.1:%d: %w", o.Port, err)
@@ -78,7 +97,11 @@ func Serve(ctx context.Context, env *app.Env, o Options) error {
 		return err
 	}
 	cwd, _ := os.Getwd()
-	s := &Server{env: env, token: tok, port: ln.Addr().(*net.TCPAddr).Port, cwd: cwd, base: ctx}
+	s := &Server{env: env, token: tok, port: ln.Addr().(*net.TCPAddr).Port, cwd: cwd, base: ctx,
+		login: o.Login, auth: newAuthState(), authUser: auth.User(), authMethod: auth.Method()}
+	if availErr == nil {
+		s.verify = auth.Verify
+	}
 	srv := &http.Server{
 		Handler:           s.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
@@ -88,7 +111,12 @@ func Serve(ctx context.Context, env *app.Env, o Options) error {
 	url := fmt.Sprintf("http://127.0.0.1:%d/#token=%s", s.port, tok)
 	if o.Out != nil {
 		fmt.Fprintf(o.Out, "SmartTrash web UI is running (local only).\n\n  %s\n\n", url)
-		fmt.Fprintln(o.Out, "Keep this link private: it grants access to this session. Press Ctrl+C to stop.")
+		if o.Login {
+			fmt.Fprintf(o.Out, "Sign in with the password of your account (%s). It is checked by %s and never stored.\n", s.authUser, s.authMethod)
+		} else {
+			fmt.Fprintln(o.Out, "Sign-in is off (--no-login): anyone with this link can use this session.")
+		}
+		fmt.Fprintln(o.Out, "Keep this link private. Press Ctrl+C to stop.")
 	}
 	if o.Open {
 		if err := openBrowser(url); err != nil && o.Out != nil {
@@ -146,7 +174,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /app.css", s.file(static, "app.css", "text/css; charset=utf-8"))
 	mux.HandleFunc("GET /favicon.svg", s.file(static, "favicon.svg", "image/svg+xml"))
 
+	mux.HandleFunc("GET /api/auth/status", s.apiPublic(s.handleAuthStatus))
+	mux.HandleFunc("POST /api/auth/login", s.apiPublic(s.handleLogin))
+	mux.HandleFunc("POST /api/auth/logout", s.apiPublic(s.handleLogout))
 	mux.HandleFunc("GET /api/info", s.api(s.handleInfo))
+	mux.HandleFunc("GET /api/disks", s.api(s.handleDisks))
 	mux.HandleFunc("GET /api/settings", s.api(s.handleGetSettings))
 	mux.HandleFunc("POST /api/settings", s.api(s.handleSaveSettings))
 	mux.HandleFunc("POST /api/consent", s.api(s.handleConsent))
@@ -156,6 +188,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/reveal", s.api(s.handleReveal))
 	mux.HandleFunc("POST /api/exclude", s.api(s.handleExclude))
 	mux.HandleFunc("POST /api/clean/start", s.api(s.handleCleanStart))
+	mux.HandleFunc("POST /api/clean/unlock", s.api(s.handleUnlock))
 	mux.HandleFunc("POST /api/clean/item", s.api(s.handleCleanItem))
 	mux.HandleFunc("POST /api/clean/skip", s.api(s.handleCleanSkip))
 	mux.HandleFunc("POST /api/clean/finish", s.api(s.handleCleanFinish))
@@ -212,9 +245,10 @@ func (s *Server) file(fsys fs.FS, name, ctype string) http.HandlerFunc {
 }
 
 type apiError struct {
-	code int
-	msg  string
-	kind string // machine-readable hint for the UI, e.g. "consent"
+	code  int
+	msg   string
+	kind  string         // machine-readable hint for the UI, e.g. "consent"
+	extra map[string]any // more fields for the UI, e.g. a new question
 }
 
 func (e *apiError) Error() string { return e.msg }
@@ -225,13 +259,23 @@ func errf(code int, format string, a ...any) error {
 
 type handler func(r *http.Request) (any, error)
 
-// api authenticates a request and encodes the handler's result as JSON.
-func (s *Server) api(h handler) http.HandlerFunc {
+// api authenticates a request (token, and session when sign-in is on) and
+// encodes the handler's result as JSON.
+func (s *Server) api(h handler) http.HandlerFunc { return s.wrap(h, true) }
+
+// apiPublic needs only the token: sign-in itself and its status.
+func (s *Server) apiPublic(h handler) http.HandlerFunc { return s.wrap(h, false) }
+
+func (s *Server) wrap(h handler, needSession bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		got := r.Header.Get("X-SmartTrash-Token")
 		if subtle.ConstantTimeCompare([]byte(got), []byte(s.token)) != 1 {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid or missing session token: open the link printed in your terminal", "kind": "auth"})
+			return
+		}
+		if needSession && s.login && !s.auth.sessionOK(r) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "sign in with your account password", "kind": "login"})
 			return
 		}
 		if r.Method != http.MethodGet {
@@ -254,7 +298,11 @@ func (s *Server) api(h handler) http.HandlerFunc {
 		if err != nil {
 			var ae *apiError
 			if errors.As(err, &ae) {
-				writeJSON(w, ae.code, map[string]string{"error": ae.msg, "kind": ae.kind})
+				body := map[string]any{"error": ae.msg, "kind": ae.kind}
+				for k, v := range ae.extra {
+					body[k] = v
+				}
+				writeJSON(w, ae.code, body)
 				return
 			}
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})

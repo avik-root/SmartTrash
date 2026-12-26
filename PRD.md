@@ -7,7 +7,7 @@
 | Language     | Go (single static binary, no CGO)                         |
 | Platforms    | macOS, Linux, Windows (amd64 + arm64)                     |
 | License      | MIT                                                       |
-| Status       | v1.2: implemented (see §0, Revision 1.1, rows R11–R13)    |
+| Status       | v1.3: implemented (see §0, Revision 1.1, rows R11–R17)    |
 | Last updated | 2026-12-26                                                |
 
 ---
@@ -31,6 +31,10 @@ These decisions override anything below that contradicts them.
 | R11 | **Local web UI** (`smarttrash web`): the same workflow in a browser, with a treemap, per-item confirmation, history and settings. It is served on loopback only, behind a per-run session token. | §7.16 |
 | R12 | **Wide folders need consent.** Choosing `/`, a drive root, a mount point or a parent of the home folder (e.g. `/Users`, `C:\Users`) as a project or workspace folder counts as a whole-system scan and requires the `scan system` grant, in every interface. | FR-SCOPE-02 |
 | R13 | **No emoji in the interface.** Status is conveyed with text labels, colour and line icons. | §7.8, §7.16 |
+| R14 | **Web sign-in with the account password.** `smarttrash web` asks for the password of the account that started it before showing anything. The OS verifies it (macOS Directory Services, Linux `unix_chkpwd`, Windows `LogonUser`); it is never stored. Sessions expire after 30 minutes idle or 12 hours. Five wrong passwords pause sign-in for 30 s, doubling to 15 min. `--no-login` turns sign-in off; if passwords cannot be verified, the server refuses to start without it. | FR-WEB-09 |
+| R15 | **Three checks for caution items.** Before a caution item is removed: (1) the account password, (2) the item's exact name, (3) a short arithmetic question. In the web UI the server enforces all three with a single-use, 5-minute challenge per item, even with `--no-login`. The terminal UI runs the same checks, allows three attempts per check and then skips the item; where passwords cannot be verified it asks for the name and the math check. | FR-WEB-10, §7.9 |
+| R16 | **Advanced web UI.** Sidebar layout, command palette (`⌘K`/`Ctrl K`), keyboard shortcuts, light/dark/system theme, an overview of free space per drive, a live scan view, a zoomable treemap with breakdowns by ecosystem, age and risk, CSV/JSON export and a history chart. | FR-WEB-01, FR-WEB-07, FR-WEB-11 |
+| R17 | **Developer credit and website.** SmartTrash is built by **itsavik** ([itsavik.com](https://itsavik.com)); the credit appears in `smarttrash version` and `--help`, the TUI dashboard and help, and the web UI sidebar, sign-in screen and About panel. The product website and documentation live in `website/` (React, Vite and Motion, prerendered to static HTML, deployable to Vercel). | §7.16, FR-WEB-12 |
 
 ---
 
@@ -859,7 +863,7 @@ A deep scan answers "where did my disk go?" as well as "what junk can I delete?"
 
 ### 7.16 Web UI
 
-`smarttrash web [--port N] [--no-open]` serves a browser interface from the same binary. It uses the same `app.Env`, the same guard, rules, scanner, cleaner and journal as the TUI, so behaviour cannot drift between the two interfaces.
+`smarttrash web [--port N] [--no-open] [--no-login]` serves a browser interface from the same binary. It uses the same `app.Env`, the same guard, rules, scanner, cleaner and journal as the TUI, so behaviour cannot drift between the two interfaces.
 
 | ID | Requirement | Priority |
 |----|-------------|----------|
@@ -869,8 +873,12 @@ A deep scan answers "where did my disk go?" as well as "what junk can I delete?"
 | FR-WEB-04 | Cleanups reference items by scan ID and item ID. Paths sent by the client are never deleted, and a stale scan ID is rejected. View-only items are rejected. Read-only mode rejects cleanups. Only one scan or cleanup runs at a time. | P0 |
 | FR-WEB-05 | **Transport security:** the server binds to `127.0.0.1` only. A 256-bit token per run is passed in the URL fragment and required as the `X-SmartTrash-Token` header on every API call, compared in constant time. The `Host` header must be the loopback address with the server's port (DNS-rebinding defence). Non-GET requests need a same-origin `Origin` and `Content-Type: application/json`, with bodies capped at 1 MB. | P0 |
 | FR-WEB-06 | **Content security:** a strict CSP (`default-src 'none'`, self-only scripts and styles, no inline code, `frame-ancestors 'none'`), `nosniff`, `X-Frame-Options: DENY`, `no-store` caching and `no-referrer`. File names are rendered only as text nodes. All assets are embedded with `go:embed`, and nothing is loaded from the network. | P0 |
-| FR-WEB-07 | Visual language matches the TUI: risk colours (safe, moderate, caution, view-only hatched), animated counters and bars, a light and dark theme from `prefers-color-scheme`, and reduced motion respected. No emoji (R13). | P1 |
+| FR-WEB-07 | Visual language matches the TUI: risk colours (safe, moderate, caution, view-only hatched), animated counters and bars, a light, dark or system theme (stored per browser), and reduced motion respected. No emoji (R13). | P1 |
 | FR-WEB-08 | `Ctrl+C` stops the server. A running scan is cancelled, and an open cleanup journal is closed with pending items recorded as skipped. | P0 |
+| FR-WEB-09 | **Sign-in (R14).** `GET /api/auth/status`, `POST /api/auth/login` and `POST /api/auth/logout` need only the link token; every other endpoint also needs the `X-SmartTrash-Session` header when sign-in is on. Session IDs are random, stored only as SHA-256 hashes, capped at 16, and end on idle timeout, absolute timeout, sign-out or server stop. Failed attempts return `attempts_left`; lockout returns 429 with `retry_after`. | P0 |
+| FR-WEB-10 | **High-risk challenge (R15).** `POST /api/clean/unlock` checks the password (counting toward lockout) and returns a single-use challenge with the question, the item's name, a 5-minute expiry and 3 tries. `POST /api/clean/item` for a caution item must carry the challenge, the typed name and the answer; it is validated and consumed under the same lock that claims the item. A wrong answer returns a new question; running out of tries or time requires the password again. | P0 |
+| FR-WEB-11 | `GET /api/disks` reports total and free space per real volume (pseudo, network and tiny volumes skipped, duplicates merged) for the overview. Exports are generated in the page; CSV cells that start with `=`, `+`, `-`, `@`, a tab or a carriage return are escaped against formula injection. | P1 |
+| FR-WEB-12 | `GET /api/info` includes the author (`itsavik`), the developer site (`https://itsavik.com`), the repository and the sign-in state, so the page can show the credit and the right screen. | P2 |
 
 ---
 

@@ -1,0 +1,53 @@
+<!--
+title: Security
+nav: Security
+description: How the local web server protects your files on a shared machine. Loopback only, a per-run token, OS-verified sign-in, lockout, CSRF and DNS-rebinding defenses, and a strict CSP.
+-->
+<p>The web UI runs a small HTTP server on your machine. Anyone who can reach that server could, in principle, browse or clean your files, so it is built to be safe even on a shared computer.</p>
+
+<h2>Controls</h2>
+<table>
+  <thead><tr><th>Control</th><th>Detail</th></tr></thead>
+  <tbody>
+    <tr><td>Loopback only</td><td>Binds to <code>127.0.0.1</code>, never to other interfaces. Other machines cannot connect.</td></tr>
+    <tr><td>Per-run token</td><td>A 256-bit random token is created for each run and delivered in the URL fragment, which browsers never send to servers or put in logs. Every API call must carry it in a header, and it is compared in constant time.</td></tr>
+    <tr><td>Account sign-in</td><td>Your computer account password is verified by the operating system. The server keeps only a random session ID, stored as a SHA-256 hash.</td></tr>
+    <tr><td>Session limits</td><td>Sessions end after 30 minutes idle or 12 hours in total, on sign-out, and when the server stops.</td></tr>
+    <tr><td>Lockout</td><td>After 5 wrong passwords, attempts pause for 30 seconds, doubling with each further failure up to 15 minutes. Sign-in and high-risk checks share the counter.</td></tr>
+    <tr><td>High-risk challenge</td><td>Caution items need a fresh password check, then a single-use, item-bound challenge that expires in 5 minutes, the typed item name and a math answer.</td></tr>
+    <tr><td>DNS rebinding</td><td>Requests whose <code>Host</code> is not <code>127.0.0.1:&lt;port&gt;</code> or <code>localhost:&lt;port&gt;</code> are rejected.</td></tr>
+    <tr><td>CSRF</td><td>State-changing requests need a same-origin <code>Origin</code> and <code>Content-Type: application/json</code>. Bodies are capped at 1 MB.</td></tr>
+    <tr><td>Content Security Policy</td><td><code>default-src 'none'</code>, scripts and styles from the server itself only, no inline code, <code>frame-ancestors 'none'</code>.</td></tr>
+    <tr><td>Rendering</td><td>File names are always rendered as text, never as HTML, so a malicious file name cannot run script.</td></tr>
+    <tr><td>Assets</td><td>Embedded in the binary with <code>go:embed</code>. No CDN, fonts or other external requests.</td></tr>
+  </tbody>
+</table>
+
+<h2>How passwords are handled</h2>
+<ul>
+  <li>The password is sent once, from the page to the local server over the loopback interface. It never leaves your machine.</li>
+  <li>The server hands it to the operating system's own checker: Directory Services on macOS, the PAM helper <code>unix_chkpwd</code> on Linux, and <code>LogonUser</code> on Windows. Only the account running SmartTrash can be checked.</li>
+  <li>It is passed through a pipe, never on a command line, where other users could see it in the process list.</li>
+  <li>It is never logged, written to disk or kept in memory after the check.</li>
+  <li>Passwords containing line breaks or NUL characters, or longer than 1024 bytes, are rejected before any check.</li>
+</ul>
+
+<h2>Threat model</h2>
+<table>
+  <thead><tr><th>Threat</th><th>Defense</th></tr></thead>
+  <tbody>
+    <tr><td>Another device on your network</td><td>Loopback-only binding</td></tr>
+    <tr><td>A website you visit, trying to call the local API</td><td>Token, <code>Origin</code> check, JSON content type, <code>Host</code> check</td></tr>
+    <tr><td>Another user on the same computer</td><td>Token, account-password sign-in, lockout</td></tr>
+    <tr><td>Someone at your unlocked computer</td><td>Session idle timeout; password, typed name and math check for high-risk items</td></tr>
+    <tr><td>A crafted file name</td><td>Text-only rendering, strict CSP, CSV formula escaping</td></tr>
+    <tr><td>A folder swapped for a symlink after the scan</td><td>Revalidation of every item just before removal</td></tr>
+  </tbody>
+</table>
+<div class="callout warn"><div><p>Anyone who can run programs as your user can already delete your files without SmartTrash, so that is outside the threat model. Lock your screen when you step away.</p></div></div>
+
+<h2>No network access</h2>
+<p>SmartTrash makes no outgoing network requests. It has no telemetry, update checks or crash reporting. The only listening socket is the web UI on <code>127.0.0.1</code>, and only while <code>smarttrash web</code> runs.</p>
+
+<h2>Reporting a vulnerability</h2>
+<p>Please report security issues privately through GitHub's <a href="https://github.com/avik-root/SmartTrash/security" rel="noopener">security advisories</a> for the repository, rather than in a public issue.</p>

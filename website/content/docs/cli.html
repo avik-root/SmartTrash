@@ -1,0 +1,181 @@
+<!--
+title: CLI reference
+nav: CLI reference
+description: Every SmartTrash command and flag, the JSON output schema, exit codes, and patterns for scripts and CI.
+-->
+<h2>Commands</h2>
+<table>
+  <thead><tr><th>Command</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>smarttrash</code></td><td>Terminal UI, with the setup wizard on first run</td></tr>
+    <tr><td><code>smarttrash web</code></td><td>Local web UI with sign-in</td></tr>
+    <tr><td><code>smarttrash setup</code></td><td>Run the setup wizard again</td></tr>
+    <tr><td><code>smarttrash scan</code></td><td>Scan and report. Never deletes.</td></tr>
+    <tr><td><code>smarttrash clean</code></td><td>Interactive clean with confirmation for each item</td></tr>
+    <tr><td><code>smarttrash history</code></td><td>List past sessions, or show one</td></tr>
+    <tr><td><code>smarttrash undo</code></td><td>Restore a session from the Trash (macOS, Linux)</td></tr>
+    <tr><td><code>smarttrash purge</code></td><td>Permanently delete only items SmartTrash moved to the Trash (macOS, Linux)</td></tr>
+    <tr><td><code>smarttrash rules</code></td><td>List rules, or test which rule matches a path</td></tr>
+    <tr><td><code>smarttrash protect</code></td><td>Inspect or extend the protected paths</td></tr>
+    <tr><td><code>smarttrash doctor</code></td><td>Environment, permission and configuration checks</td></tr>
+    <tr><td><code>smarttrash config</code></td><td>Locate or print the configuration</td></tr>
+    <tr><td><code>smarttrash version</code></td><td>Version, rule catalog version and system</td></tr>
+    <tr><td><code>smarttrash completion</code></td><td>Shell completion script for bash, zsh, fish or PowerShell</td></tr>
+  </tbody>
+</table>
+
+<h2>Global flags</h2>
+<table>
+  <thead><tr><th>Flag</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><code>--no-color</code></td><td>Disable colors. The <code>NO_COLOR</code> environment variable is honored too.</td></tr>
+    <tr><td><code>--no-anim</code></td><td>Disable animations</td></tr>
+    <tr><td><code>--allow-elevated</code></td><td>Allow running as root or Administrator. All protections still apply. SmartTrash never needs this.</td></tr>
+    <tr><td><code>-v</code>, <code>--version</code></td><td>Print the version</td></tr>
+  </tbody>
+</table>
+
+<h2>scan</h2>
+<pre><code class="lang-sh">smarttrash scan [PATH...] [flags]</code></pre>
+<p>Scans and prints a report. Nothing is ever deleted by this command, so it is safe in scripts and CI.</p>
+<table>
+  <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>--scope</code></td><td><code>project</code>, <code>roots</code>, <code>home</code> or <code>system</code>. The default comes from the config, or <code>project</code> when paths are given.</td></tr>
+    <tr><td><code>--deep</code></td><td>Also OS and app caches, high-storage folders and large files. Covers the whole system unless <code>--scope</code> is set. Needs the system grant.</td></tr>
+    <tr><td><code>--global-caches</code></td><td>Also check global developer caches such as <code>~/.npm</code> or <code>~/.cargo</code></td></tr>
+    <tr><td><code>--category</code></td><td>Only these categories, for example <code>javascript,python</code>. See <code>smarttrash rules list</code>.</td></tr>
+    <tr><td><code>--rule</code></td><td>Only these rule IDs, for example <code>node-modules</code></td></tr>
+    <tr><td><code>--min-size</code></td><td>Hide items smaller than this, for example <code>50MB</code></td></tr>
+    <tr><td><code>--json</code></td><td>Print JSON, schema <code>smarttrash.scan/v1</code></td></tr>
+  </tbody>
+</table>
+<pre><code class="lang-sh">smarttrash scan ~/code
+smarttrash scan --scope home --global-caches
+smarttrash scan ~/code --category javascript --min-size 100MB
+smarttrash scan --deep --json > report.json</code></pre>
+
+<h3>JSON output</h3>
+<pre><code class="lang-json">{
+  "schema": "smarttrash.scan/v1",
+  "tool_version": "1.0.0",
+  "catalog_version": "2026.12.1",
+  "system": { "os": "darwin", "name": "macOS", "version": "15.2", "arch": "arm64", "mode": "full" },
+  "scope": "project",
+  "deep": false,
+  "duration_ms": 1463,
+  "totals": { "items": 26, "reclaimable_bytes": 4043038720, "view_only_bytes": 0 },
+  "errors": { "skipped_by_safety": 7, "unreadable_dirs": 0 },
+  "items": [
+    {
+      "path": "/Users/you/code/storefront/.next",
+      "name": ".next",
+      "rule_id": "next-build",
+      "category": "javascript",
+      "project": "/Users/you/code/storefront",
+      "is_dir": true,
+      "files": 3777,
+      "reclaimable_bytes": 1190920192,
+      "last_activity": "2026-12-22T13:34:24+05:30",
+      "stale": false,
+      "risk": "safe",
+      "view_only": false,
+      "evidence": { "marker": "/Users/you/code/storefront/package.json" },
+      "git": "git-ignored / untracked"
+    }
+  ]
+}</code></pre>
+<p>Some useful queries with <code>jq</code>:</p>
+<pre><code class="lang-sh"># total reclaimable space in GB
+smarttrash scan ~/code --json | jq '.totals.reclaimable_bytes / 1e9'
+
+# the ten largest items
+smarttrash scan ~/code --json | jq -r '.items | sort_by(-.reclaimable_bytes) | .[:10][] | "\(.reclaimable_bytes)\t\(.path)"'
+
+# only stale projects
+smarttrash scan ~/code --json | jq '[.items[] | select(.stale)] | length'</code></pre>
+
+<h2>clean</h2>
+<pre><code class="lang-sh">smarttrash clean [PATH...] [flags]</code></pre>
+<p>Opens the interactive cleaner on a fresh scan. It asks before every deletion, so it needs an interactive terminal. It accepts the same filter flags as <code>scan</code>, plus:</p>
+<table>
+  <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>--dry-run</code></td><td>Only list what would be offered. Deletes nothing and works without a terminal.</td></tr>
+  </tbody>
+</table>
+
+<h2>web</h2>
+<pre><code class="lang-sh">smarttrash web [flags]</code></pre>
+<table>
+  <thead><tr><th>Flag</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>--port</code></td><td>Port to listen on. <code>0</code>, the default, picks a free one.</td></tr>
+    <tr><td><code>--no-open</code></td><td>Print the link without opening a browser</td></tr>
+    <tr><td><code>--no-login</code></td><td>Skip the account-password sign-in. The link token is still required, and high-risk items still need all three checks.</td></tr>
+  </tbody>
+</table>
+
+<h2>history, undo and purge</h2>
+<pre><code class="lang-sh">smarttrash history                   # list sessions
+smarttrash history SESSION           # show one session's items
+smarttrash undo                      # restore the latest session
+smarttrash undo SESSION              # restore a specific session
+smarttrash purge                     # free space for all sessions (asks first)
+smarttrash purge --older-than 168h   # only sessions older than 7 days</code></pre>
+<p><code>purge</code> touches only items SmartTrash itself moved to the Trash. Everything else in your Trash is left alone. On Windows, use the Recycle Bin instead.</p>
+
+<h2>rules</h2>
+<pre><code class="lang-sh">smarttrash rules list                # built-in and custom rules, grouped by category
+smarttrash rules test ~/code/app/dist   # would this path be offered, and why?</code></pre>
+
+<h2>protect</h2>
+<pre><code class="lang-sh">smarttrash protect list              # protected paths for this OS
+smarttrash protect check /usr/bin    # could SmartTrash ever delete this?
+smarttrash protect add ~/archive     # add your own protected folder
+smarttrash protect remove ~/archive  # remove one you added</code></pre>
+<p>Built-in protections cannot be removed. Example output:</p>
+<pre><code class="lang-text">Path:      /usr/bin
+Verdict:   PROTECTED
+Reason:    inside forbidden zone: macOS system
+Rule:      /usr (forbidden)</code></pre>
+
+<h2>setup, doctor, config and version</h2>
+<pre><code class="lang-sh">smarttrash setup                     # interactive wizard
+smarttrash setup --defaults          # write a safe default config without asking
+smarttrash doctor                    # platform, permissions and configuration checks
+smarttrash config path               # where the config file is
+smarttrash config show               # print it
+smarttrash version                   # version, rules version, system and developer</code></pre>
+
+<h2>Exit codes</h2>
+<table>
+  <thead><tr><th>Code</th><th>Meaning</th></tr></thead>
+  <tbody>
+    <tr><td><code>0</code></td><td>Success</td></tr>
+    <tr><td><code>1</code></td><td>Error</td></tr>
+    <tr><td><code>2</code></td><td>Usage or configuration error</td></tr>
+    <tr><td><code>3</code></td><td>Partial failure: some items failed</td></tr>
+    <tr><td><code>4</code></td><td>Safety refusal: no terminal for a deleting command, missing consent, or running as root</td></tr>
+  </tbody>
+</table>
+
+<h2>Scripts and CI</h2>
+<p>Commands that can delete need an interactive terminal, so a script can never remove anything by accident. Use the read-only commands:</p>
+<pre><code class="lang-sh"># fail a CI job if a workspace holds more than 20 GB of junk
+bytes=$(smarttrash scan "$WORKSPACE" --json | jq '.totals.reclaimable_bytes')
+[ "$bytes" -lt 20000000000 ] || { echo "too much regenerable data"; exit 1; }
+
+# preview what a clean would offer
+smarttrash clean ~/code --dry-run</code></pre>
+<p><code>smarttrash clean</code> without a terminal exits with code <code>4</code>.</p>
+
+<h2>Environment variables</h2>
+<table>
+  <thead><tr><th>Variable</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><code>SMARTTRASH_CONFIG</code></td><td>Use this configuration file instead of the default</td></tr>
+    <tr><td><code>SMARTTRASH_STATE</code></td><td>Use this directory for history and state</td></tr>
+    <tr><td><code>NO_COLOR</code></td><td>Disable colors</td></tr>
+  </tbody>
+</table>

@@ -3,3 +3,4 @@
 /smarttrash
 *.exe
 /internal/**/testtmp-*/
+*.DS_Store

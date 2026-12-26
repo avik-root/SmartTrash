@@ -1,0 +1,82 @@
+<!--
+title: Detection
+nav: Detection
+description: How SmartTrash decides what to offer. More than 90 evidence-based rules in 23 categories, risk levels, git checks, deep-scan targets and custom rules.
+-->
+<h2>Groups</h2>
+<table>
+  <thead><tr><th>Group</th><th>Examples</th><th>Action</th></tr></thead>
+  <tbody>
+    <tr><td>Project artifacts</td><td><code>node_modules</code>, <code>.next</code>, <code>dist</code> (git-ignored), <code>.venv</code>, <code>__pycache__</code>, <code>target/</code>, <code>build/</code>, <code>obj/</code>, <code>.gradle</code>, <code>Pods</code>, <code>.dart_tool</code>, <code>zig-cache</code>, <code>.terraform</code>, Unity <code>Library/</code></td><td>Removable after confirmation</td></tr>
+    <tr><td>Developer caches</td><td>npm, yarn, pnpm, bun, pip, uv, Poetry, conda, Cargo, Go build and module caches, Gradle, Maven, NuGet, Composer, CocoaPods, Homebrew, Xcode DerivedData and DeviceSupport, Playwright, Hugging Face</td><td>Removable after confirmation</td></tr>
+    <tr><td>System and app caches (deep scan)</td><td><code>~/Library/Caches/*</code>, <code>~/.cache/*</code>, temp entries older than 7 days, browser caches, crash reports, logs</td><td>Removable after confirmation</td></tr>
+    <tr><td>Clutter</td><td><code>.DS_Store</code>, <code>Thumbs.db</code>, <code>npm-debug.log</code>, old installers in Downloads</td><td>Removable after confirmation</td></tr>
+    <tr><td>High-storage (deep scan)</td><td>Folders of 500 MB or more, files of 1 GB or more, simulators, phone backups, Docker data, large app data</td><td>View only, with advice</td></tr>
+  </tbody>
+</table>
+
+<h2>Evidence</h2>
+<p>A name alone is never enough. Each rule lists marker files, and a folder is offered only if one of them exists where the rule expects it:</p>
+<table>
+  <thead><tr><th>Folder</th><th>Required evidence</th></tr></thead>
+  <tbody>
+    <tr><td><code>node_modules</code></td><td><code>package.json</code> next to it</td></tr>
+    <tr><td><code>target/</code></td><td><code>Cargo.toml</code> next to it and a <code>CACHEDIR.TAG</code>, <code>debug</code> or <code>release</code> inside (Rust), or <code>pom.xml</code> (Maven) or <code>build.sbt</code> (sbt) next to it</td></tr>
+    <tr><td><code>.venv</code>, <code>venv</code>, <code>env</code></td><td><code>pyvenv.cfg</code> inside it</td></tr>
+    <tr><td><code>Pods</code></td><td><code>Podfile</code> next to it, and the folder must be git-ignored</td></tr>
+    <tr><td><code>vendor</code> (Go)</td><td><code>go.mod</code> next to it, <code>modules.txt</code> inside, and git-ignored. Rated caution.</td></tr>
+    <tr><td><code>bin</code>, <code>obj</code></td><td>A <code>.csproj</code>, <code>.fsproj</code> or <code>.vbproj</code> project file</td></tr>
+    <tr><td>Unity <code>Library</code>, <code>Temp</code></td><td><code>ProjectSettings/ProjectVersion.txt</code> next to it</td></tr>
+  </tbody>
+</table>
+<p>Global caches, such as <code>~/.npm/_cacache</code>, are matched by exact path for each OS, not by name.</p>
+
+<h2>Git checks</h2>
+<p>Generic names such as <code>build/</code>, <code>dist/</code> and <code>out/</code> are checked with git. If the folder is tracked, it is never offered. If it is git-ignored or untracked, it keeps its normal risk. If git is not installed, such folders are rated caution. Some rules, such as CocoaPods <code>Pods</code> and Go <code>vendor</code>, go further and require the folder to be git-ignored. A candidate folder that contains a repository is never offered at all.</p>
+
+<h2>Categories</h2>
+<p>Rules belong to categories that you can turn on or off in <code>categories.enabled</code>. During setup, SmartTrash turns on the categories for the toolchains it finds on your machine.</p>
+<table>
+  <thead><tr><th>ID</th><th>Category</th></tr></thead>
+  <tbody>
+    <tr><td><code>javascript</code></td><td>JavaScript and TypeScript: npm, pnpm, yarn, bun, deno, Next.js, Nuxt, SvelteKit, Angular, Vite, Turbo, Expo, Storybook, Playwright, Cypress, Electron</td></tr>
+    <tr><td><code>python</code></td><td>Python: <code>__pycache__</code>, pytest, mypy, ruff, tox, virtual environments, pip, uv, Poetry, conda, Hugging Face and Torch caches</td></tr>
+    <tr><td><code>go</code></td><td>Go: build cache, module cache, <code>vendor</code></td></tr>
+    <tr><td><code>rust</code></td><td>Rust: <code>target/</code>, Cargo registry and git checkouts</td></tr>
+    <tr><td><code>jvm</code></td><td>Java, Kotlin and Android: Gradle, Maven, sbt, IntelliJ output</td></tr>
+    <tr><td><code>dotnet</code></td><td>.NET: <code>bin</code>, <code>obj</code>, NuGet packages</td></tr>
+    <tr><td><code>apple</code></td><td>Swift, Xcode and CocoaPods: DerivedData, archives, device support, simulators, SwiftPM, Carthage</td></tr>
+    <tr><td><code>flutter</code></td><td>Dart and Flutter: <code>.dart_tool</code>, pub cache</td></tr>
+    <tr><td><code>ruby</code>, <code>php</code>, <code>elixir</code>, <code>haskell</code>, <code>zig</code></td><td>Bundler, Composer, Mix, Stack and Cabal, Zig caches</td></tr>
+    <tr><td><code>cpp</code></td><td>C, C++ and Bazel: CMake build folders, Bazel output, ccache, sccache</td></tr>
+    <tr><td><code>infra</code></td><td>Terraform, Serverless, AWS SAM, CDK</td></tr>
+    <tr><td><code>game</code></td><td>Unity, Unreal and Godot</td></tr>
+    <tr><td><code>editors</code>, <code>tools</code></td><td>JetBrains and VS Code caches, Homebrew</td></tr>
+    <tr><td><code>os-junk</code>, <code>downloads</code></td><td><code>.DS_Store</code>, <code>Thumbs.db</code>, large logs, old installers</td></tr>
+    <tr><td><code>system</code>, <code>browser</code>, <code>large</code></td><td>Deep scan: OS and app caches, browser caches, high-storage folders (view only)</td></tr>
+  </tbody>
+</table>
+<p>Run <code>smarttrash rules list</code> for every rule on your OS, and <code>smarttrash rules test PATH</code> to see why a path would or would not be offered.</p>
+
+<h2>Deep scan</h2>
+<p>A deep scan adds OS and app caches, stale temp files, browser caches and a report of the largest folders and files on each drive. It covers the whole system, so it needs a one-time grant: type <code>scan system</code> in setup or in the web UI. Removable and network drives are skipped unless you include them with <code>scope.include_removable</code> or <code>scope.include_network</code>.</p>
+<p>High-storage items are view only. SmartTrash shows where the space went and gives advice, such as using Finder to manage phone backups or running <code>docker system prune</code>, but does not remove them.</p>
+
+<h2>Sizes</h2>
+<p>Sizes are the space that would actually be freed: allocated blocks, not apparent file size. Hard-linked files are counted once, and nested candidates are not double-counted. Items smaller than <code>general.min_size</code> (1 MB by default) are hidden.</p>
+
+<h2>Custom rules</h2>
+<p>Add your own rules in the config. They are validated strictly:</p>
+<ul>
+  <li>Names must be single folder or file names: no paths, and no wildcards that match almost everything.</li>
+  <li>Protected names such as <code>.git</code>, <code>src</code>, <code>Documents</code> or <code>System32</code> are refused.</li>
+  <li>A rule without marker files is always caution.</li>
+</ul>
+<pre><code class="lang-toml">[[rules.custom]]
+id = "elm"
+name = "Elm build output"
+kind = "dir"                   # dir or file
+names = ["elm-stuff"]
+markers_any = ["elm.json"]     # evidence next to the folder
+risk = "safe"                  # safe, moderate or caution
+regenerate = "elm make"</code></pre>

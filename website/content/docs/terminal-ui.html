@@ -1,0 +1,95 @@
+<!--
+title: Terminal UI
+nav: Terminal UI
+description: The animated, keyboard-driven interface you get by running smarttrash. Setup, dashboard, results, cleaning and history, with every key listed.
+-->
+<pre><code class="lang-sh">smarttrash</code></pre>
+<p>The terminal UI needs a window of at least 60×18 cells. It adapts to light and dark terminals, and <code>--no-color</code> and <code>--no-anim</code> turn off colors and animation.</p>
+
+<h2>Screens</h2>
+<h3>Setup wizard</h3>
+<p>The first run opens a short wizard. It shows the detected system, picks your workspace folders, optionally grants a whole-system scan (you type <code>scan system</code>), and sets removal preferences. Run it again at any time with <code>smarttrash setup</code>.</p>
+<h3>Dashboard</h3>
+<p>Later runs open the dashboard. Pick an entry with the arrow keys and <kbd>enter</kbd>, or press its number:</p>
+<table>
+  <thead><tr><th>Key</th><th>Entry</th><th>What it scans</th></tr></thead>
+  <tbody>
+    <tr><td><kbd>1</kbd></td><td>Scan this folder</td><td>The current working directory</td></tr>
+    <tr><td><kbd>2</kbd></td><td>Scan workspace</td><td>Your configured workspace folders</td></tr>
+    <tr><td><kbd>3</kbd></td><td>Scan home folder</td><td>Projects and developer caches in your home folder</td></tr>
+    <tr><td><kbd>4</kbd></td><td>Deep scan, entire system</td><td>Also OS and app caches and high-storage folders. Needs the system grant.</td></tr>
+    <tr><td><kbd>5</kbd></td><td>History and undo</td><td>Past cleanups, with restore from the Trash</td></tr>
+    <tr><td><kbd>6</kbd></td><td>Settings</td><td>Re-run setup</td></tr>
+  </tbody>
+</table>
+<h3>Scanning</h3>
+<p>A live view shows folders visited, items found and space found so far. Press <kbd>esc</kbd> to stop and see what was found up to that point.</p>
+<h3>Results</h3>
+<p>Results are grouped by project (or by ecosystem, with <kbd>tab</kbd>). Each row shows the selection state, name, ecosystem, risk level, size and a bar relative to the largest item. Projects you used within <code>stale_days</code> are marked, and their moderate items are not preselected.</p>
+<pre><code class="lang-text"> SmartTrash › Results                                            97 items · 31.2 GB
+ ▾ [■] ~/code/shop-api (3)                         2.4 GB ██████████████   3mo ago
+       [✓] dist                  JavaScript  safe     310 MB ██▏
+       [ ] node_modules          JavaScript  moderate 1.9 GB ████████████▉
+ ▾ [✓] Developer caches (6)                       14.1 GB █████████████▉
+       [✓] ~/.npm/_cacache       Cache       safe    11.7 GB ███████████▋
+ ▾ [-] High-storage folders (view only) (12)       74.1 GB
+       [-] ~/Library/Developer/CoreSimulator/Devices  view-only  11.2 GB
+ Selected 41 · 22.9 GB   space select · / filter · s sort · tab group · enter clean</code></pre>
+<p>In the checkboxes, <code>[✓]</code> is selected, <code>[ ]</code> is not, <code>[■]</code> means a group is partly selected, and <code>[-]</code> means view only.</p>
+
+<h2>Keys</h2>
+<h3>Everywhere</h3>
+<dl class="keys">
+  <dt><kbd>?</kbd></dt><dd>Help</dd>
+  <dt><kbd>ctrl</kbd><kbd>c</kbd></dt><dd>Quit, or stop the current cleanup</dd>
+  <dt><kbd>esc</kbd></dt><dd>Back</dd>
+</dl>
+<h3>Results</h3>
+<dl class="keys">
+  <dt><kbd>↑</kbd><kbd>↓</kbd> or <kbd>j</kbd><kbd>k</kbd></dt><dd>Move</dd>
+  <dt><kbd>space</kbd></dt><dd>Select or deselect the item, or the whole group</dd>
+  <dt><kbd>→</kbd><kbd>←</kbd> or <kbd>l</kbd><kbd>h</kbd></dt><dd>Expand or collapse the group</dd>
+  <dt><kbd>a</kbd> <kbd>n</kbd> <kbd>i</kbd></dt><dd>Select all, none, or invert</dd>
+  <dt><kbd>A</kbd></dt><dd>Select only safe items</dd>
+  <dt><kbd>/</kbd></dt><dd>Filter by text</dd>
+  <dt><kbd>s</kbd></dt><dd>Sort by size, age or name</dd>
+  <dt><kbd>tab</kbd></dt><dd>Group by project or by ecosystem</dd>
+  <dt><kbd>c</kbd></dt><dd>Collapse or expand all groups</dd>
+  <dt><kbd>d</kbd></dt><dd>Details panel: rule, evidence, git state, files and how to rebuild</dd>
+  <dt><kbd>o</kbd></dt><dd>Reveal in Finder, Explorer or your file manager</dd>
+  <dt><kbd>x</kbd></dt><dd>Always exclude this path (adds it to <code>scope.exclude</code>)</dd>
+  <dt><kbd>r</kbd></dt><dd>Rescan</dd>
+  <dt><kbd>enter</kbd></dt><dd>Review and clean</dd>
+</dl>
+<h3>Review screen</h3>
+<dl class="keys">
+  <dt><kbd>enter</kbd></dt><dd>Start</dd>
+  <dt><kbd>p</kbd></dt><dd>Switch between Trash and permanent removal for this cleanup</dd>
+  <dt><kbd>c</kbd></dt><dd>Switch between confirming each item and confirming once</dd>
+  <dt><kbd>↑</kbd><kbd>↓</kbd></dt><dd>Scroll the list</dd>
+</dl>
+<h3>While cleaning</h3>
+<dl class="keys">
+  <dt><kbd>y</kbd></dt><dd>Yes, remove this item</dd>
+  <dt><kbd>n</kbd></dt><dd>Skip this item</dd>
+  <dt><kbd>a</kbd></dt><dd>Yes to all remaining items. Caution items still ask.</dd>
+  <dt><kbd>q</kbd> or <kbd>esc</kbd></dt><dd>Stop</dd>
+</dl>
+<h3>History</h3>
+<dl class="keys">
+  <dt><kbd>enter</kbd></dt><dd>Session details</dd>
+  <dt><kbd>u</kbd></dt><dd>Undo: restore the session from the Trash</dd>
+  <dt><kbd>p</kbd></dt><dd>Purge: free the space of items SmartTrash moved</dd>
+</dl>
+
+<h2>High-risk items</h2>
+<p>Items rated caution are never preselected and are always confirmed one at a time, even after <kbd>a</kbd>. Before one is removed, the terminal UI runs the same three checks as the web UI:</p>
+<ol class="steps-doc">
+  <li>Enter your account password. It is masked as you type and verified by the operating system.</li>
+  <li>Type the item's name exactly.</li>
+  <li>Answer a short arithmetic question.</li>
+</ol>
+<p>Each check allows three attempts. A wrong math answer gets a new question. After the third wrong attempt the item is skipped, and the session summary says which check failed. Press <kbd>esc</kbd> to go back to the item instead. On a system where SmartTrash cannot verify passwords, the terminal UI asks for the name and the math check only. See <a href="/docs/cleaning#high-risk-items">Cleaning</a> for details.</p>
+
+<h2>Batch confirmation</h2>
+<p>With <code>general.confirm_each = false</code> (or <kbd>c</kbd> on the review screen), SmartTrash asks once for the whole batch. Typing <code>delete</code> is required for permanent removal and for selections of 10 GB or more. Caution items are still confirmed individually.</p>

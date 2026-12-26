@@ -1,0 +1,56 @@
+<!--
+title: Safety model
+nav: Safety model
+description: The eight layers every item passes, at discovery and again just before removal, and the protected-path tiers for macOS, Linux and Windows.
+-->
+<p>Protection is layered. An item must pass every layer twice: when it is discovered, and again immediately before it is removed. If any layer cannot decide, the answer is no.</p>
+
+<h2>1. Platform identification</h2>
+<p>Before anything else, SmartTrash detects the OS, version, architecture, home folder, drives and mount points, and loads the protection tables for that system. If it cannot verify the system, for example a Linux machine with no <code>os-release</code> file, it runs <strong>read-only</strong>: scanning works, and removal is disabled.</p>
+
+<h2>2. Compiled-in protected paths</h2>
+<p>Protected paths are compiled into the binary in three tiers:</p>
+<table>
+  <thead><tr><th>Tier</th><th>Meaning</th><th>Examples</th></tr></thead>
+  <tbody>
+    <tr><td>Forbidden</td><td>Never read for cleaning, never deleted</td><td><code>/</code>, <code>/System</code>, <code>/usr</code>, <code>/etc</code>, <code>C:\Windows</code>, <code>Program Files</code>, <code>~/.ssh</code>, <code>~/.gnupg</code>, keychains, cloud-synced folders, other users' homes</td></tr>
+    <tr><td>Restricted</td><td>Only exact allowlisted caches inside may be removed</td><td><code>~/Library</code>, <code>AppData</code>, <code>/tmp</code>, <code>~/.cache</code></td></tr>
+    <tr><td>Anchors</td><td>May contain junk, but are never deleted themselves</td><td>Your home folder, Desktop, Documents, Downloads</td></tr>
+  </tbody>
+</table>
+<p>Your configuration can add protected paths with <code>protect.paths</code> or <code>smarttrash protect add</code>, but it can never remove a built-in one. <code>smarttrash protect list</code> prints the full table for your OS, and <code>smarttrash protect check PATH</code> explains a verdict.</p>
+
+<h2>3. Structural rules</h2>
+<ul>
+  <li>Mount points, drive roots, hidden folders directly under your home folder, and anything fewer than three levels deep are never deletable.</li>
+  <li>Version-control folders such as <code>.git</code>, <code>.hg</code> and <code>.svn</code> are protected everywhere.</li>
+  <li>A candidate that contains a repository is never offered, and the permanent remover refuses to delete one.</li>
+</ul>
+
+<h2>4. Evidence and git state</h2>
+<p>A rule matches only if its marker files exist, such as <code>package.json</code> next to <code>node_modules</code>. Generic candidates are checked with <code>git ls-files</code>, so tracked files are never offered. See <a href="/docs/detection">Detection</a>.</p>
+
+<h2>5. Per-folder opt-out</h2>
+<p>A file named <code>.smarttrashkeep</code> excludes its folder and everything inside it. It is the quickest way to keep, for example, a vendored <code>node_modules</code> you depend on.</p>
+<pre><code class="lang-sh">touch ~/code/legacy-app/node_modules/.smarttrashkeep</code></pre>
+
+<h2>6. Consent</h2>
+<ul>
+  <li><strong>Whole-system scans</strong> need a one-time typed grant: <code>scan system</code>. The same grant is needed to choose <code>/</code>, a drive root, a mount point or a parent of your home folder as a workspace folder.</li>
+  <li><strong>Every removal is confirmed.</strong> Batch mode asks once per batch, and requires typing <code>delete</code> for permanent mode or for selections of 10 GB or more.</li>
+  <li><strong>High-risk items</strong> need your account password, the typed item name and a math answer. See <a href="/docs/cleaning#high-risk-items">High-risk items</a>.</li>
+  <li><strong>The web UI requires sign-in</strong> with your account password, unless you turn it off with <code>--no-login</code>.</li>
+</ul>
+<p>In the web UI, the server enforces typed confirmations, not only the page.</p>
+
+<h2>7. Revalidation before removal</h2>
+<p>Immediately before each item is removed, the guard runs again. The path must not have become a symlink, it must still be the same filesystem object (inode or file ID), and its markers and rule must still hold. Anything that changed since the scan is skipped and reported. This closes the gap between looking and deleting, for example if a folder is swapped for a link to somewhere important.</p>
+
+<h2>8. Reversible removal and journal</h2>
+<p>Items move to the native Trash: <code>~/.Trash</code> or the per-volume <code>.Trashes</code> on macOS, the FreeDesktop.org Trash on Linux, and the Recycle Bin on Windows. An append-only journal is written before and after each operation, so <code>undo</code> and <code>purge</code> stay accurate even after a crash. The permanent remover never follows symlinks or crosses filesystems.</p>
+
+<h2>No elevation</h2>
+<p>SmartTrash refuses to run as root or Administrator (exit code <code>4</code>), and it never needs elevation. Running unprivileged means the operating system itself stops SmartTrash from touching system files, as a final layer under all of the above. For system-owned space, SmartTrash shows the command for you to run yourself.</p>
+
+<h2>Testing the guard</h2>
+<p>The guard has unit tests for each OS table and a fuzz test, <code>FuzzCheckDeletable</code>. Any change that could widen what is deletable must come with a test showing it does not. See <a href="/docs/development">Development</a>.</p>

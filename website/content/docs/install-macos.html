@@ -1,0 +1,92 @@
+<!--
+title: Install on macOS
+nav: macOS
+description: Install Go, build SmartTrash, put it on your PATH, and grant optional Full Disk Access on Apple silicon or Intel Macs.
+-->
+<h2>Requirements</h2>
+<table>
+  <thead><tr><th>Item</th><th>Requirement</th></tr></thead>
+  <tbody>
+    <tr><td>macOS</td><td>A release supported by Go 1.27</td></tr>
+    <tr><td>CPU</td><td>Apple silicon (arm64) or Intel (amd64)</td></tr>
+    <tr><td>Go</td><td>1.27.4 or later, for building only</td></tr>
+    <tr><td>Git</td><td>Recommended. It is used to clone the repository and, at runtime, to check whether folders such as <code>build/</code> are git-ignored.</td></tr>
+    <tr><td>Terminal</td><td>Terminal, iTerm2 or similar, at least 60×18 cells</td></tr>
+  </tbody>
+</table>
+
+<h2>1. Install Go</h2>
+<h3>With Homebrew</h3>
+<pre><code class="lang-sh">brew install go</code></pre>
+<h3>With the official installer</h3>
+<ol class="steps-doc">
+  <li>Run <code>uname -m</code> to find your CPU: <code>arm64</code> is Apple silicon and <code>x86_64</code> is Intel.</li>
+  <li>From <a href="https://go.dev/dl/" rel="noopener">go.dev/dl</a>, download <code>go1.27.4.darwin-arm64.pkg</code> (Apple silicon) or <code>go1.27.4.darwin-amd64.pkg</code> (Intel), or a newer release.</li>
+  <li>Open the package and follow the installer. It installs Go to <code>/usr/local/go</code> and adds <code>/usr/local/go/bin</code> to <code>PATH</code> for new terminal windows.</li>
+</ol>
+<p>Open a new terminal window and check:</p>
+<pre><code class="lang-sh">go version          # go version go1.27.4 darwin/arm64, or newer
+git --version</code></pre>
+<p>Git comes with the Xcode Command Line Tools. If <code>git --version</code> offers to install them, accept, or run <code>xcode-select --install</code>. <code>brew install git</code> also works.</p>
+<div class="callout"><div><p>If your Go is older than 1.27.4, put <code>GOTOOLCHAIN=auto</code> in front of the build command and Go downloads the version it needs.</p></div></div>
+
+<h2>2. Build and install</h2>
+<pre><code class="lang-sh">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+mkdir -p ~/.local/bin
+go build -o ~/.local/bin/smarttrash ./cmd/smarttrash</code></pre>
+<p>macOS does not put <code>~/.local/bin</code> on <code>PATH</code> by default. zsh is the default shell, so add it in <code>~/.zshrc</code>:</p>
+<pre><code class="lang-sh">echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc</code></pre>
+<p>Verify the install:</p>
+<pre><code class="lang-sh">smarttrash version
+smarttrash doctor   # platform, permission and configuration checks</code></pre>
+<h3>Alternative: go install</h3>
+<p>If you only want the binary, Go can fetch and build it in one step. It is installed to <code>$(go env GOPATH)/bin</code>, usually <code>~/go/bin</code>, which must be on your <code>PATH</code>.</p>
+<pre><code class="lang-sh">go install github.com/avik-root/SmartTrash/cmd/smarttrash@latest</code></pre>
+<h3>Gatekeeper</h3>
+<p>A binary you build yourself is not quarantined, so Gatekeeper does not block it. A binary copied from elsewhere, for example downloaded or sent by AirDrop, is quarantined. Clear the flag before running it:</p>
+<pre><code class="lang-sh">xattr -d com.apple.quarantine ~/.local/bin/smarttrash</code></pre>
+
+<h2>3. Use it</h2>
+<pre><code class="lang-sh">smarttrash                # terminal UI; the setup wizard runs on first launch
+smarttrash web            # web UI in your default browser
+smarttrash scan ~/code    # report only; deletes nothing</code></pre>
+<h3>Full Disk Access (optional)</h3>
+<p>macOS hides some folders from apps that lack this permission, and a deep scan skips them. To include them:</p>
+<ol class="steps-doc">
+  <li>Open System Settings, then Privacy &amp; Security, then Full Disk Access.</li>
+  <li>Enable your terminal app, such as Terminal or iTerm2.</li>
+  <li>Restart the terminal.</li>
+</ol>
+<p><code>smarttrash doctor</code> shows whether it is granted.</p>
+<h3>Web UI sign-in</h3>
+<p><code>smarttrash web</code> asks for the password of your macOS user account. macOS checks it through Directory Services (<code>dscl -authonly</code>), and SmartTrash never stores it. See <a href="/docs/web-ui#sign-in">Web UI sign-in</a>.</p>
+
+<h2>What macOS cleaning covers</h2>
+<ul>
+  <li><strong>Removal goes to</strong> <code>~/.Trash</code> by rename, or to the drive's <code>.Trashes</code> folder on external volumes. <code>smarttrash undo</code> puts items back at their original paths. Emptying the Trash, or running <code>smarttrash purge</code>, deletes them for good.</li>
+  <li><strong>A deep scan adds, removable after confirmation:</strong> per-app folders in <code>~/Library/Caches</code>, <code>~/Library/Logs</code>, <code>$TMPDIR</code> entries untouched for 7 days, old iOS software updates, Xcode DerivedData, Archives and device support files, simulator caches, and CocoaPods, Carthage, SwiftPM and Homebrew download caches.</li>
+  <li><strong>View only, with advice:</strong> iOS simulator devices, <code>/Library/Caches</code> and <code>/Library/Updates</code> (managed by macOS), and iPhone and iPad backups (managed in Finder).</li>
+  <li><strong>Always protected:</strong> <code>/System</code>, <code>/usr</code>, <code>/Library</code>, <code>/Applications</code>, <code>~/Library/Containers</code>, Mail, Messages, Keychains, iCloud Drive and <code>~/.Trash</code> itself, among others. Inside <code>~/Library</code>, only known cache folders can be removed.</li>
+  <li><strong>Reveal</strong> (<kbd>o</kbd> in the terminal UI, the Reveal button in the web UI) selects the item in Finder.</li>
+</ul>
+
+<h2>Files</h2>
+<table>
+  <thead><tr><th>What</th><th>Path</th></tr></thead>
+  <tbody>
+    <tr><td>Configuration</td><td><code>~/Library/Application Support/smarttrash/config.toml</code></td></tr>
+    <tr><td>History and state</td><td><code>~/Library/Application Support/smarttrash/state/</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Update or uninstall</h2>
+<pre><code class="lang-sh"># Update: pull, then rebuild over the installed binary
+cd SmartTrash && git pull
+go build -o ~/.local/bin/smarttrash ./cmd/smarttrash
+
+# Uninstall: remove the binary, then the settings and history
+rm ~/.local/bin/smarttrash
+rm -rf ~/Library/Application\ Support/smarttrash</code></pre>
+<p>Items already in the Trash stay there after you uninstall. Without the history, <code>smarttrash undo</code> can no longer restore them, so move them back from the Trash in Finder.</p>

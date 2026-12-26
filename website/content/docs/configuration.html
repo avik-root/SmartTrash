@@ -1,0 +1,123 @@
+<!--
+title: Configuration
+nav: Configuration
+description: Where the TOML configuration lives on each OS, every key with its default, environment overrides, and custom rules.
+-->
+<h2>File locations</h2>
+<table>
+  <thead><tr><th>OS</th><th>Configuration file</th><th>History and state</th></tr></thead>
+  <tbody>
+    <tr><td>macOS</td><td><code>~/Library/Application Support/smarttrash/config.toml</code></td><td><code>~/Library/Application Support/smarttrash/state/</code></td></tr>
+    <tr><td>Linux</td><td><code>$XDG_CONFIG_HOME/smarttrash/config.toml</code> (default <code>~/.config/smarttrash/</code>)</td><td><code>$XDG_STATE_HOME/smarttrash/</code> (default <code>~/.local/state/smarttrash/</code>)</td></tr>
+    <tr><td>Windows</td><td><code>%APPDATA%\smarttrash\config.toml</code></td><td><code>%LOCALAPPDATA%\smarttrash\</code></td></tr>
+  </tbody>
+</table>
+<pre><code class="lang-sh">smarttrash config path     # the resolved file
+smarttrash config show     # print it</code></pre>
+<p>The setup wizard writes this file, and the web UI's Settings section edits it. You can also edit it by hand; SmartTrash validates it on load and reports the exact key at fault.</p>
+
+<h2>Environment overrides</h2>
+<table>
+  <thead><tr><th>Variable</th><th>Effect</th></tr></thead>
+  <tbody>
+    <tr><td><code>SMARTTRASH_CONFIG</code></td><td>Path to the configuration file</td></tr>
+    <tr><td><code>SMARTTRASH_STATE</code></td><td>Directory for history and state</td></tr>
+  </tbody>
+</table>
+<p>They are useful for tests and for separate profiles, for example a work profile with different workspace folders.</p>
+
+<h2>Keys</h2>
+<h3>[general]</h3>
+<table>
+  <thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>default_scope</code></td><td><code>"roots"</code></td><td><code>project</code>, <code>roots</code>, <code>home</code> or <code>system</code></td></tr>
+    <tr><td><code>delete_mode</code></td><td><code>"trash"</code></td><td><code>trash</code> (recoverable) or <code>permanent</code></td></tr>
+    <tr><td><code>confirm_each</code></td><td><code>true</code></td><td>Confirm every item, or once per batch</td></tr>
+    <tr><td><code>stale_days</code></td><td><code>14</code></td><td>Projects active within this many days do not get moderate items preselected</td></tr>
+    <tr><td><code>min_size</code></td><td><code>"1MB"</code></td><td>Hide smaller items</td></tr>
+    <tr><td><code>animations</code></td><td><code>true</code></td><td>Terminal UI animations</td></tr>
+    <tr><td><code>workers</code></td><td><code>0</code></td><td>Scanner concurrency. <code>0</code> is automatic.</td></tr>
+    <tr><td><code>history_days</code></td><td><code>90</code></td><td>How long session history is kept</td></tr>
+  </tbody>
+</table>
+<h3>[scope]</h3>
+<table>
+  <thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>roots</code></td><td>Chosen in setup</td><td>Workspace folders</td></tr>
+    <tr><td><code>exclude</code></td><td><code>[]</code></td><td>Paths never shown. <kbd>x</kbd> in the terminal UI adds to this list.</td></tr>
+    <tr><td><code>include_removable</code></td><td><code>false</code></td><td>Include removable drives in system scans</td></tr>
+    <tr><td><code>include_network</code></td><td><code>false</code></td><td>Include network drives in system scans</td></tr>
+    <tr><td><code>include_cloud_synced</code></td><td><code>false</code></td><td>Treat cloud-synced folders, such as iCloud Drive, OneDrive and Dropbox, as anchors instead of forbidden, so projects inside them can be scanned and cleaned. The folders themselves are never deleted.</td></tr>
+    <tr><td><code>large_folder_size</code></td><td><code>"500MB"</code></td><td>Deep scan: report folders at least this big</td></tr>
+    <tr><td><code>large_file_size</code></td><td><code>"1GB"</code></td><td>Deep scan: report files at least this big</td></tr>
+  </tbody>
+</table>
+<h3>[permissions]</h3>
+<table>
+  <thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>system_scan</code></td><td><code>false</code></td><td>Set by typing <code>scan system</code> in setup or the web UI</td></tr>
+    <tr><td><code>system_scan_granted_at</code></td><td>empty</td><td>When the grant was given</td></tr>
+  </tbody>
+</table>
+<h3>[categories], [rules] and [protect]</h3>
+<table>
+  <thead><tr><th>Key</th><th>Default</th><th>Description</th></tr></thead>
+  <tbody>
+    <tr><td><code>categories.enabled</code></td><td>Detected toolchains plus general categories</td><td>Categories to scan. See <a href="/docs/detection#categories">Detection</a>.</td></tr>
+    <tr><td><code>rules.disabled</code></td><td><code>[]</code></td><td>Rule IDs to turn off</td></tr>
+    <tr><td><code>rules.custom</code></td><td>none</td><td>Your own rules</td></tr>
+    <tr><td><code>protect.paths</code></td><td><code>[]</code></td><td>Extra folders SmartTrash must never touch</td></tr>
+  </tbody>
+</table>
+
+<h2>Example</h2>
+<pre><code class="lang-toml">version = 1
+
+[general]
+default_scope = "roots"
+delete_mode = "trash"
+confirm_each = true
+stale_days = 14
+min_size = "1MB"
+animations = true
+workers = 0
+history_days = 90
+
+[scope]
+roots = ["~/code", "~/Projects"]
+exclude = ["~/code/legacy-app/node_modules"]
+include_removable = false
+large_folder_size = "500MB"
+large_file_size = "1GB"
+
+[permissions]
+system_scan = false
+
+[categories]
+enabled = ["javascript", "python", "go", "rust", "editors", "tools", "os-junk", "downloads", "system", "browser", "large"]
+
+[rules]
+disabled = ["js-dist"]
+
+[[rules.custom]]
+id = "elm"
+name = "Elm build output"
+kind = "dir"
+names = ["elm-stuff"]
+markers_any = ["elm.json"]
+risk = "safe"
+regenerate = "elm make"
+
+[protect]
+paths = ["~/archive"]</code></pre>
+
+<h2>Validation</h2>
+<ul>
+  <li>Unknown scopes, delete modes and sizes are rejected with the key name.</li>
+  <li>Custom rules must use single names, no near-universal wildcards, no protected names, and are caution without markers.</li>
+  <li>Choosing <code>/</code>, a drive root, a mount point or a parent of your home folder as a root requires the system grant.</li>
+  <li><code>protect.paths</code> can only add protection. Built-in protections always apply.</li>
+</ul>

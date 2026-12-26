@@ -169,7 +169,7 @@ func (m *model) textFocused() bool {
 	case scrResults:
 		return m.res != nil && m.res.filtering
 	case scrClean:
-		return m.clean != nil && m.clean.typing
+		return m.clean != nil && (m.clean.typing || m.clean.guard != nil)
 	case scrHistory:
 		return m.hist != nil && m.hist.typing
 	}
@@ -323,6 +323,8 @@ func (m *model) helpView() string {
 		b.WriteString("\n")
 	}
 	b.WriteString("  " + sDim.Render("SmartTrash never deletes protected system folders and asks before every deletion.") + "\n")
+	b.WriteString("  " + sDim.Render("Items rated caution also need your password, their typed name and a math check.") + "\n\n")
+	b.WriteString("  " + sFaint.Render("SmartTrash "+app.Version+" · built by ") + sKey.Render(app.Author) + sFaint.Render(" · "+app.Site+" · "+app.Repo) + "\n")
 	return b.String()
 }
 

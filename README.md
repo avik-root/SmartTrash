@@ -2,6 +2,8 @@
 
 A safety-first disk cleaner for developer machines: a terminal UI, a local web UI and a scriptable CLI. It is a single Go binary for macOS, Linux and Windows.
 
+Built by **itsavik** · [itsavik.com](https://itsavik.com) · [github.com/avik-root/SmartTrash](https://github.com/avik-root/SmartTrash) · documentation site in [`website/`](website/)
+
 SmartTrash finds disk usage that can be regenerated, such as dependency folders, build outputs, virtual environments, toolchain caches, and OS and browser caches. It shows what each item is, why it matched and how to rebuild it. Nothing is removed until you confirm, and by default removal goes to the system Trash, so it can be undone.
 
 ```
@@ -20,7 +22,7 @@ SmartTrash finds disk usage that can be regenerated, such as dependency folders,
 
 - **Fail closed.** The OS is identified before anything else. Protected system paths are compiled in. On a system SmartTrash cannot verify, it runs read-only.
 - **Allowlist, not denylist.** Only folders matched by a rule with on-disk evidence are offered. For example, `node_modules` must have a `package.json` next to it.
-- **Explicit consent.** Every removal is confirmed. Scanning the whole system requires a one-time typed grant.
+- **Explicit consent.** Every removal is confirmed. High-risk items also need your account password, their typed name and a math check. Scanning the whole system requires a one-time typed grant.
 - **Reversible by default.** Removal goes to the Trash or Recycle Bin, and each session is journaled so it can be undone or purged.
 - **Self-contained.** Static binary, no CGO, no network access, no telemetry.
 
@@ -37,6 +39,8 @@ SmartTrash finds disk usage that can be regenerated, such as dependency folders,
 - [Configuration](#configuration)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
+- [Website](#website)
+- [Author](#author)
 - [License](#license)
 
 ## Requirements
@@ -375,22 +379,42 @@ The first run opens a short setup wizard. It shows the detected system, loads th
 
 Results keys: `↑↓` move · `space` toggle item or group · `←→` collapse or expand · `a` / `n` / `i` select all, none or invert · `A` safe only · `/` filter · `s` sort · `tab` group by project or ecosystem · `d` details · `o` reveal in file manager · `x` always exclude · `r` rescan · `enter` review and clean · `?` help.
 
-At the confirmation step, each item gets its own prompt: `y` remove · `n` skip · `a` yes to all remaining · `q` stop. Items rated *caution* are always prompted individually.
+At the confirmation step, each item gets its own prompt: `y` remove · `n` skip · `a` yes to all remaining · `q` stop. Items rated *caution* are always prompted individually, and need three checks in a row:
+
+1. **Password.** The password of your account, checked by the operating system (see the web UI's sign-in below). It is never stored.
+2. **Type the name.** The item's exact name.
+3. **Math check.** A short question such as `7 × 8 + 13`. A wrong answer gets a new question.
+
+Three wrong attempts at any step skip the item. On a system where SmartTrash cannot verify passwords, the terminal UI asks for the name and the math check only.
 
 ### Web UI
 
 ```sh
 smarttrash web                         # serves on 127.0.0.1 and opens the browser
 smarttrash web --port 8080 --no-open
+smarttrash web --no-login              # skip the sign-in (single-user machines)
 ```
 
-The web UI offers the same workflow with visual exploration:
-- a squarified treemap of reclaimable space
-- a per-ecosystem breakdown
-- a filterable, grouped result list with a details panel
-- the per-item confirmation flow
-- history with undo and purge
-- the full settings editor
+**Sign-in.** The page asks for the password of the account that started `smarttrash web` before it shows anything. The operating system checks it, and SmartTrash never stores or logs it:
+
+| OS | How the password is checked |
+|---|---|
+| macOS | Directory Services: `dscl /Search -authonly` |
+| Linux | The PAM helper `unix_chkpwd`, the same one screen lockers use |
+| Windows | The Windows logon API (`LogonUser`). With a Microsoft account, use its password, not the PIN. |
+
+If SmartTrash cannot verify passwords on your system, `smarttrash web` refuses to start and says why; use the terminal UI or `--no-login`. `smarttrash doctor` shows whether the check is available.
+
+The web UI offers the same workflow with more room to explore:
+- a sidebar layout with a command palette (`⌘K` / `Ctrl K`), keyboard shortcuts (`?`) and a light, dark or system theme
+- an overview of free space per drive, the last scan and space reclaimed over time
+- a live scan view with elapsed time, throughput and space found per ecosystem
+- a zoomable squarified treemap, and breakdowns by ecosystem, activity age and risk
+- a sortable, filterable, grouped result list with keyboard control, quick selections and a details drawer
+- CSV and JSON export of the shown results (CSV cells are escaped against formula injection)
+- the per-item confirmation flow, with the three checks for high-risk items
+- history with totals, a chart, undo and purge
+- the full settings editor, appearance and an About panel
 
 It uses the same configuration, rules, safety guard and journal as the terminal UI.
 
@@ -399,7 +423,10 @@ The server is meant to be safe on a shared machine:
 | Control | Detail |
 |---|---|
 | Loopback only | Binds to `127.0.0.1` and never to other interfaces. |
-| Session token | 256-bit random token per run, delivered in the URL fragment (which browsers do not send to the server), required as a header on every API call, and compared in constant time. |
+| Link token | 256-bit random token per run, delivered in the URL fragment (which browsers do not send to the server), required as a header on every API call, and compared in constant time. |
+| Sign-in | The account password, verified by the OS. Sessions are random IDs kept only as hashes; they end after 30 minutes idle, 12 hours in total, on sign-out, or when the server stops. |
+| Lockout | After 5 wrong passwords, sign-in pauses for 30 seconds, doubling with each further failure up to 15 minutes. The high-risk checks share the counter. |
+| High-risk items | The server removes a caution item only with a single-use challenge (5 minutes, issued after the password is checked again) plus the typed name and the right answer. A request without them is refused, even from outside the page. |
 | DNS rebinding | Requests whose `Host` is not `127.0.0.1:<port>` or `localhost:<port>` are rejected. |
 | CSRF | State-changing requests require a same-origin `Origin` and `Content-Type: application/json`. Bodies are capped at 1 MB. |
 | Content Security Policy | `default-src 'none'`, scripts and styles from self only, no inline code, `frame-ancestors 'none'`. |
@@ -410,6 +437,7 @@ Typed confirmations are enforced by the server, not only by the page:
 - deep-scan consent requires `scan system`
 - permanent deletion requires `delete`
 - purge requires `purge`
+- caution items require the password, the typed name and the math answer, even with `--no-login`
 
 ### Scripting
 
@@ -436,7 +464,7 @@ smarttrash protect check /some/path      # explain whether a path is protected a
 | Command | Description |
 |---|---|
 | `smarttrash` | Terminal UI (setup wizard on first run) |
-| `smarttrash web [--port N] [--no-open]` | Local web UI |
+| `smarttrash web [--port N] [--no-open] [--no-login]` | Local web UI, behind the account-password sign-in |
 | `smarttrash setup [--defaults]` | Re-run the setup wizard |
 | `smarttrash scan [PATH] [--scope project\|roots\|home\|system] [--deep] [--json]` | Scan and report; never deletes |
 | `smarttrash clean [PATH] [--dry-run]` | Interactive clean with per-item confirmation |
@@ -447,7 +475,7 @@ smarttrash protect check /some/path      # explain whether a path is protected a
 | `smarttrash protect list\|check\|add\|remove` | Inspect or extend the protected paths |
 | `smarttrash doctor` | Environment, permission and configuration checks |
 | `smarttrash config path\|show` | Locate or print the configuration |
-| `smarttrash version` | Version and rule catalog version |
+| `smarttrash version` | Version, rule catalog version and credits |
 
 Global flags: `--no-color`, `--no-anim`, `--allow-elevated`. SmartTrash refuses to run as root or Administrator unless `--allow-elevated` is passed, and it never needs elevation.
 
@@ -483,7 +511,7 @@ Protection is layered. An item must pass every layer, both when it is discovered
    - A candidate that contains a repository is never offered, and the permanent remover refuses to delete one.
 4. **Evidence and git state.** A rule matches only if its marker files exist. Generic candidates are checked with `git ls-files`, so tracked files are never offered.
 5. **Per-folder opt-out.** A `.smarttrashkeep` file excludes its folder and everything inside it.
-6. **Consent.** Whole-system scanning requires typing `scan system` once. This also applies to choosing `/`, a drive root, a mount point or a parent of the home folder as a "project" or workspace folder. Every removal is confirmed. Batch mode asks once per batch, and requires typing `delete` for permanent mode or for selections of 10 GB or more.
+6. **Consent.** Whole-system scanning requires typing `scan system` once. This also applies to choosing `/`, a drive root, a mount point or a parent of the home folder as a "project" or workspace folder. Every removal is confirmed. Batch mode asks once per batch, and requires typing `delete` for permanent mode or for selections of 10 GB or more. Items rated caution are always confirmed one at a time, with the account password, the typed name and a math check.
 7. **Revalidation before removal.** Immediately before each item is removed, the guard runs again. The path must not have become a symlink, it must be the same filesystem object (inode or file ID), and its markers and rule must still hold. Anything that changed is skipped and reported.
 8. **Reversible removal and journal.** Items are moved to the native Trash:
    - macOS: `~/.Trash` or the per-volume `.Trashes`, by rename
@@ -595,6 +623,7 @@ Conventions:
 - **Adding a rule.** Add an entry to `internal/rules/catalog.go` with marker files, a risk level and a `regenerate` hint. `internal/rules/rules_test.go` checks that the catalog is well-formed and that directory rules require evidence.
 - **Changing the guard.** Extend the OS tables in `internal/safety/tables.go` and add cases to `guard_test.go`. Any change that could widen what is deletable needs a test that it does not.
 - **Web assets.** These are plain files in `internal/web/static`, embedded at build time. Do not add inline scripts or styles, which the CSP blocks, and never build DOM from data with `innerHTML`.
+- **Browser testing.** `SMARTTRASH_UI_HARNESS=1 go test -v -run TestUIHarness -timeout 0 ./internal/web` serves the web UI over a fixture workspace with a fake password check (`correct horse battery staple`) and prints the link. Add `SMARTTRASH_UI_NOLOGIN=1` to start it as with `--no-login`.
 - **No emoji in UI text.** Use text labels and the existing line icons.
 
 The product requirements and design rationale are in [PRD.md](PRD.md).
@@ -610,9 +639,32 @@ The product requirements and design rationale are in [PRD.md](PRD.md).
 | Blank screen at startup | SmartTrash queries the terminal background color with a 600 ms limit. If the screen stays blank, run with `--no-anim` and report your terminal and `$TERM`. |
 | "Please enlarge the terminal" | The terminal UI needs at least 60×18 cells. |
 | Browser does not open for `smarttrash web` | There is no desktop browser handler (on Linux, `xdg-open` from `xdg-utils`). Use `--no-open` and open the printed link yourself. |
-| Web UI shows "Open SmartTrash from your terminal" | The page needs the tokenized link printed by `smarttrash web`. Each run issues a new link. |
+| Web UI shows "Connect this tab to SmartTrash" | The page needs the tokenized link printed by `smarttrash web`. Each run issues a new link. |
+| `smarttrash web` says it cannot verify passwords | On Linux, install the PAM helper `unix_chkpwd` (package `libpam-runtime` on Debian and Ubuntu, `pam` elsewhere). Otherwise use the terminal UI, or `smarttrash web --no-login`. |
+| Web sign-in rejects a correct password (Windows) | With a Microsoft account, enter the account password, not the Windows Hello PIN. |
+| "Too many wrong passwords" | Sign-in pauses for 30 seconds after 5 failures, doubling up to 15 minutes. Wait, or restart `smarttrash web`. |
 | `no trash available for this location` (Linux, macOS) | The drive has no usable trash folder, for example because it is read-only or a trash folder cannot be created on it. Skip the item, or choose permanent mode for that cleanup. |
 | Deep scan finds little on macOS | Grant Full Disk Access to your terminal (System Settings › Privacy & Security). `smarttrash doctor` reports the current state. |
+
+## Website
+
+`website/` holds the product site and documentation. It is a React app built with Vite and animated with Motion. Every page is prerendered to static HTML, so it loads fast, is indexable and stays readable without JavaScript. Its design system follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (developer-tool and open-source landing styles) in the app's own palette. It needs Node.js 20.19 or later.
+
+```sh
+cd website
+npm ci             # install dependencies
+npm run dev        # dev server with hot reload, http://127.0.0.1:5173
+npm run build      # client and server builds, then prerender every page into dist/
+npm run serve      # preview dist/ with the production headers, http://127.0.0.1:4173
+```
+
+Documentation pages are HTML files in `website/content/docs`, listed in `DOCS_NAV` in `website/build/docs-plugin.ts`.
+
+To host it on Vercel, import the repository and set **Root Directory** to `website`. `vercel.json` already sets the install and build commands, the output folder, clean URLs and security headers. Set `SITE_URL` (for example `https://smarttrash.example`) to get canonical URLs and a sitemap; on Vercel the production domain is used automatically.
+
+## Author
+
+SmartTrash is designed and developed by **itsavik** ([itsavik.com](https://itsavik.com)). Source: [github.com/avik-root/SmartTrash](https://github.com/avik-root/SmartTrash).
 
 ## License
 

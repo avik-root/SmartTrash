@@ -1,0 +1,91 @@
+<!--
+title: Development
+nav: Contributing
+description: Build, test, fuzz and cross-compile SmartTrash, understand the architecture, and follow the conventions for rules, the guard and the web assets.
+-->
+<h2>Build and test</h2>
+<pre><code class="lang-sh">git clone https://github.com/avik-root/SmartTrash.git
+cd SmartTrash
+go build ./...
+go test ./...                                          # unit and integration tests
+go test -race ./internal/scanner/ ./internal/cleaner/ ./internal/web/
+go test -run='^$' -fuzz=FuzzCheckDeletable ./internal/safety/
+GOOS=windows go vet ./... && GOOS=linux go vet ./...   # cross-platform checks
+gofmt -l .</code></pre>
+
+<h2 id="release-builds">Release builds</h2>
+<p>Release builds set the version string and cross-compile with no extra toolchain:</p>
+<pre><code class="lang-sh">go build -ldflags "-X github.com/avik-root/SmartTrash/internal/app.Version=1.0.0" -o smarttrash ./cmd/smarttrash
+
+for os in darwin linux windows; do for arch in amd64 arm64; do
+  ext=""; [ "$os" = windows ] && ext=".exe"
+  GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "dist/smarttrash-$os-$arch$ext" ./cmd/smarttrash
+done; done</code></pre>
+
+<h2>Architecture</h2>
+<pre><code class="lang-text">cmd/smarttrash ──> internal/cli ──┬──> internal/tui   (Bubble Tea terminal UI)
+                                  └──> internal/web   (net/http + embedded static UI)
+                                            │
+                     internal/app (Env: config + platform + guard + rules)
+                                            │
+     platform ──> safety ──> rules ──> scanner ──> candidates ──> cleaner ──> history</code></pre>
+<table>
+  <thead><tr><th>Package</th><th>Responsibility</th></tr></thead>
+  <tbody>
+    <tr><td><code>internal/platform</code></td><td>OS, version, volume and directory detection; read-only decision</td></tr>
+    <tr><td><code>internal/safety</code></td><td>The guard: protected-path tables per OS, path canonicalization, <code>CheckScannable</code> and <code>CheckDeletable</code></td></tr>
+    <tr><td><code>internal/rules</code></td><td>Rule catalog, marker and evidence matching, risk levels, custom-rule validation</td></tr>
+    <tr><td><code>internal/scanner</code></td><td>Concurrent walker, size accounting aware of hard links and overlaps, deep-scan aggregation</td></tr>
+    <tr><td><code>internal/gitinfo</code></td><td>Git ignore and tracked state, and project activity</td></tr>
+    <tr><td><code>internal/cleaner</code></td><td>Revalidation, Trash backends per OS, safe permanent remover</td></tr>
+    <tr><td><code>internal/history</code></td><td>Append-only session journal; undo and purge bookkeeping</td></tr>
+    <tr><td><code>internal/auth</code></td><td>Account-password verification through the OS, for web sign-in and high-risk checks</td></tr>
+    <tr><td><code>internal/ops</code></td><td>Restore, purge and reveal, shared by the UIs</td></tr>
+    <tr><td><code>internal/config</code></td><td>TOML configuration, defaults, validation, file locations</td></tr>
+    <tr><td><code>internal/app</code></td><td>Wires the above into an <code>Env</code>; resolves scopes and enforces consent</td></tr>
+    <tr><td><code>internal/cli</code></td><td>Cobra command tree and exit codes</td></tr>
+    <tr><td><code>internal/tui</code></td><td>Terminal UI with Bubble Tea and Lip Gloss</td></tr>
+    <tr><td><code>internal/web</code></td><td>Local HTTP server, JSON API, embedded HTML, CSS and JavaScript with no build step and no frameworks</td></tr>
+    <tr><td><code>internal/termbg</code></td><td>Bounded terminal background detection that runs before the UI libraries start</td></tr>
+  </tbody>
+</table>
+<p>The web UI streams scan results incrementally (<code>GET /api/scan?since=N</code>) and cleans one item per request (<code>POST /api/clean/item</code>), so each confirmation maps to exactly one removal on the server.</p>
+
+<h2>Conventions</h2>
+<ul>
+  <li><strong>Fixtures.</strong> Tests create fixtures under the package directory (<code>testtmp-*</code>, git-ignored) with <code>internal/testutil</code>, not in the system temp folder. On macOS the temp folder is under <code>/private</code>, which the guard deliberately refuses to touch.</li>
+  <li><strong>Never use a real profile in tests.</strong> Set <code>SMARTTRASH_CONFIG</code> and <code>SMARTTRASH_STATE</code> to temporary paths.</li>
+  <li><strong>Adding a rule.</strong> Add an entry to <code>internal/rules/catalog.go</code> with marker files, a risk level and a <code>regenerate</code> hint. <code>rules_test.go</code> checks that the catalog is well formed and that folder rules require evidence.</li>
+  <li><strong>Changing the guard.</strong> Extend the OS tables in <code>internal/safety/tables.go</code> and add cases to <code>guard_test.go</code>. Any change that could widen what is deletable needs a test showing it does not.</li>
+  <li><strong>Web assets</strong> are plain files in <code>internal/web/static</code>, embedded at build time. No inline scripts or styles, which the CSP blocks, and never build DOM from data with <code>innerHTML</code>.</li>
+  <li><strong>No emoji in UI text.</strong> Use text labels and line icons.</li>
+</ul>
+
+<h2>This website</h2>
+<p>The site lives in <code>website/</code>. It is a React app built with Vite and animated with Motion. Every page is prerendered to static HTML at build time, so it loads fast, is indexed by search engines and is readable without JavaScript; React then takes over for navigation and animation. It needs Node.js 20.19 or later.</p>
+<pre><code class="lang-sh">cd website
+npm ci              # install dependencies
+npm run dev         # development server with hot reload at http://127.0.0.1:5173
+npm run build       # client and server builds, then prerender every page into dist/
+npm run serve       # preview dist/ at http://127.0.0.1:4173, with the production headers
+npm run typecheck   # TypeScript checks</code></pre>
+<p>To deploy on Vercel, import the repository and set the project's Root Directory to <code>website</code>. <code>vercel.json</code> holds the install and build commands, the output folder, clean URLs, security headers and caching.</p>
+<table>
+  <thead><tr><th>Path</th><th>What it holds</th></tr></thead>
+  <tbody>
+    <tr><td><code>content/docs/*.html</code></td><td>Documentation pages. Each starts with a comment holding <code>title</code>, <code>nav</code> and <code>description</code>. Add a page there and list it in <code>DOCS_NAV</code> in <code>build/docs-plugin.ts</code>.</td></tr>
+    <tr><td><code>src/sections/</code></td><td>The sections of the home page.</td></tr>
+    <tr><td><code>src/components/</code></td><td>Header, footer, search, icons and the shared motion components.</td></tr>
+    <tr><td><code>src/styles/</code></td><td>Design tokens and styles. The palette is the app's own.</td></tr>
+    <tr><td><code>build/docs-plugin.ts</code></td><td>Turns the doc pages into modules, highlights code and builds the search index.</td></tr>
+    <tr><td><code>scripts/prerender.mjs</code></td><td>Renders every route to HTML after the build. Set <code>SITE_URL</code> for canonical URLs and a sitemap.</td></tr>
+  </tbody>
+</table>
+
+<h2>Submitting changes</h2>
+<ol class="steps-doc">
+  <li>Open an issue first for larger changes, so the approach can be agreed.</li>
+  <li>Keep pull requests focused, with tests, and run <code>gofmt</code>, <code>go vet</code> for all three OSes, and <code>go test ./...</code>.</li>
+  <li>Explain the safety impact of any change to rules, the guard or the cleaner.</li>
+</ol>
+<p>The product requirements and design rationale are in <a href="https://github.com/avik-root/SmartTrash/blob/main/PRD.md" rel="noopener">PRD.md</a>.</p>

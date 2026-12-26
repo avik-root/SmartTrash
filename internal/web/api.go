@@ -65,8 +65,9 @@ func (s *Server) handleInfo(r *http.Request) (any, error) {
 		name = i.DistroName
 	}
 	return map[string]any{
-		"version": app.Version, "catalog": rules.CatalogVersion,
-		"os": i.OS, "os_name": strings.TrimSpace(name), "arch": i.Arch,
+		"version": app.Version, "catalog": rules.CatalogVersion, "author": app.Author, "site": app.Site, "repo": app.Repo,
+		"auth": map[string]any{"required": s.login, "available": s.verify != nil, "user": s.authUser, "method": s.authMethod},
+		"os":   i.OS, "os_name": strings.TrimSpace(name), "arch": i.Arch,
 		"mode": i.ModeName, "full": i.Mode == platform.ModeFull, "mode_reason": i.ModeReason,
 		"username": i.Username, "home": i.Home, "elevated": i.Elevated, "fda": i.FDA, "wsl": i.WSL,
 		"volumes": vols, "toolchains": i.Toolchains, "git": i.GitPath != "",
@@ -82,6 +83,54 @@ func (s *Server) handleInfo(r *http.Request) (any, error) {
 			"animations": cfg.General.Animations,
 		},
 	}, nil
+}
+
+// handleDisks reports size and free space for each local drive. Volumes
+// that share storage (APFS containers report identical numbers) are listed
+// once, and drives under 1 GB are left out.
+func (s *Server) handleDisks(r *http.Request) (any, error) {
+	type disk struct {
+		Mount string `json:"mount"`
+		Label string `json:"label"`
+		Kind  string `json:"kind"`
+		FS    string `json:"fs"`
+		Total uint64 `json:"total"`
+		Free  uint64 `json:"free"`
+	}
+	i := s.env.Info
+	vols := i.Volumes
+	if len(vols) == 0 {
+		root := "/"
+		if i.OS == "windows" {
+			root = filepath.VolumeName(i.Home) + `\`
+		}
+		vols = []platform.Volume{{Mount: root, Kind: platform.KindInternal}}
+	}
+	seen := map[[2]uint64]bool{}
+	out := []disk{}
+	for _, v := range vols {
+		if v.Kind == platform.KindPseudo || v.Kind == platform.KindNetwork {
+			continue
+		}
+		total, free, err := platform.DiskUsage(v.Mount)
+		if err != nil || total < 1<<30 {
+			continue
+		}
+		key := [2]uint64{total, free}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		label := filepath.Base(v.Mount)
+		switch {
+		case v.Mount == "/":
+			label = "System"
+		case i.OS == "windows" && len(v.Mount) >= 2:
+			label = strings.TrimRight(v.Mount, `\`)
+		}
+		out = append(out, disk{v.Mount, label, v.Kind, v.FSType, total, free})
+	}
+	return map[string]any{"disks": out}, nil
 }
 
 func trashName(i platform.Info) string {
@@ -310,6 +359,7 @@ type scanJob struct {
 	id      int
 	label   string
 	scope   string
+	path    string // as requested, so the page can rescan after a reload
 	deep    bool
 	cancel  context.CancelFunc
 	running bool
@@ -368,7 +418,7 @@ func (s *Server) handleStartScan(r *http.Request) (any, error) {
 	}
 	ctx, cancel := context.WithCancel(s.base)
 	s.scanSeq++
-	job := &scanJob{id: s.scanSeq, label: s.env.ScopeLabel(req), scope: in.Scope, deep: req.Deep,
+	job := &scanJob{id: s.scanSeq, label: s.env.ScopeLabel(req), scope: in.Scope, path: in.Path, deep: req.Deep,
 		cancel: cancel, running: true, byID: map[int]*scanner.Candidate{}}
 	s.scan = job
 	ch := make(chan scanner.Event, 256)
@@ -415,7 +465,7 @@ func (s *Server) handleScanStatus(r *http.Request) (any, error) {
 	}
 	p := job.prog
 	out := map[string]any{
-		"active": true, "id": job.id, "label": job.label, "scope": job.scope, "deep": job.deep,
+		"active": true, "id": job.id, "label": job.label, "scope": job.scope, "path": job.path, "deep": job.deep,
 		"running": job.running, "total": len(job.items), "since": since, "items": items,
 		"progress": map[string]any{
 			"phase": p.Phase, "dirs": p.Dirs, "files": p.Files, "bytes": p.Bytes,
@@ -629,6 +679,11 @@ func (s *Server) handleCleanStart(r *http.Request) (any, error) {
 type cleanItemIn struct {
 	CleanID int `json:"clean_id"`
 	ID      int `json:"id"`
+	// For items rated caution: the challenge from /api/clean/unlock, the
+	// item's name as typed, and the answer to the challenge's question.
+	Challenge string `json:"challenge,omitempty"`
+	Typed     string `json:"typed,omitempty"`
+	Answer    string `json:"answer,omitempty"`
 }
 
 type resultDTO struct {
@@ -639,19 +694,35 @@ type resultDTO struct {
 	Bytes   int64  `json:"bytes"`
 }
 
-func (s *Server) takeItem(in cleanItemIn) (*cleanJob, *scanner.Candidate, error) {
+// pendingLocked finds an item of the active cleanup that is still waiting.
+func (s *Server) pendingLocked(cleanID, id int) (*scanner.Candidate, error) {
+	cj := s.clean
+	if cj == nil || cj.id != cleanID {
+		return nil, errf(http.StatusConflict, "this cleanup is no longer active")
+	}
+	c := cj.pending[id]
+	if c == nil || cj.busy[id] {
+		return nil, errf(http.StatusConflict, "item already handled")
+	}
+	return c, nil
+}
+
+// takeItem claims a pending item. With removing set, an item rated caution
+// must also pass its challenge (see auth.go); skipping never needs one.
+func (s *Server) takeItem(in cleanItemIn, removing bool) (*cleanJob, *scanner.Candidate, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cj := s.clean
-	if cj == nil || cj.id != in.CleanID {
-		return nil, nil, errf(http.StatusConflict, "this cleanup is no longer active")
+	c, err := s.pendingLocked(in.CleanID, in.ID)
+	if err != nil {
+		return nil, nil, err
 	}
-	c := cj.pending[in.ID]
-	if c == nil || cj.busy[in.ID] {
-		return nil, nil, errf(http.StatusConflict, "item already handled")
+	if removing && c.Risk == rules.Caution {
+		if err := s.checkChallenge(c, in); err != nil {
+			return nil, nil, err
+		}
 	}
-	cj.busy[in.ID] = true
-	return cj, c, nil
+	s.clean.busy[in.ID] = true
+	return s.clean, c, nil
 }
 
 // handleCleanItem removes one item the user has just confirmed.
@@ -660,7 +731,7 @@ func (s *Server) handleCleanItem(r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	cj, c, err := s.takeItem(in)
+	cj, c, err := s.takeItem(in, true)
 	if err != nil {
 		return nil, err
 	}
@@ -690,7 +761,7 @@ func (s *Server) handleCleanSkip(r *http.Request) (any, error) {
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
-	cj, c, err := s.takeItem(in)
+	cj, c, err := s.takeItem(in, false)
 	if err != nil {
 		return nil, err
 	}
