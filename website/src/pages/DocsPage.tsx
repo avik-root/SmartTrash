@@ -4,7 +4,7 @@ import { Icon, ItsavikLogo } from '../components/Icons';
 import { useSearch } from '../components/Search';
 import { EASE_OUT } from '../components/ui';
 import { cachedDoc, docMeta, docs, loadDoc, sections, type DocContent, type TocEntry } from '../docs';
-import { useOs, type OS } from '../os';
+import { OsOnly, useOs, type OS } from '../os';
 import { Link, applyPendingScroll, docUrl, scrollToHash, useRouter } from '../router';
 import { SITE } from '../site';
 
@@ -148,7 +148,7 @@ export default function DocsPage({ slug }: { slug: string }) {
   const doc = cachedDoc(slug);
   const [bodyEl, setBodyEl] = useState<HTMLElement | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const { open: openSearch, mod } = useSearch();
+  const { open: openSearch } = useSearch();
   const order = docs.map((d) => d.slug);
   const idx = order.indexOf(slug);
   const prev = idx > 0 ? docMeta(order[idx - 1]) : undefined;
@@ -179,7 +179,7 @@ export default function DocsPage({ slug }: { slug: string }) {
       </div>
       <div className="docs-shell wrap">
         <aside className="docs-nav">
-          <button type="button" className="docs-search" onClick={openSearch}><Icon name="search" size={15} /><span>Search</span><kbd>{mod} K</kbd></button>
+          <button type="button" className="docs-search" onClick={openSearch}><Icon name="search" size={15} /><span>Search</span><kbd><OsOnly os="macos">⌘</OsOnly><OsOnly os={['linux', 'windows']}>Ctrl</OsOnly> K</kbd></button>
           <Sidebar slug={slug} />
         </aside>
         <main className="docs-main" id="main">

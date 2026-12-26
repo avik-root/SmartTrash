@@ -1,51 +1,133 @@
-# SmartTrash
+<a id="readme-top"></a>
 
-A safety-first disk cleaner for developer machines: a terminal UI, a local web UI and a scriptable CLI. It is a single Go binary for macOS, Linux and Windows.
+<div align="center">
 
-Built by **itsavik** · [itsavik.com](https://itsavik.com) · [github.com/avik-root/SmartTrash](https://github.com/avik-root/SmartTrash) · documentation site in [`website/`](website/)
+<a href="https://github.com/avik-root/SmartTrash">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.svg">
+    <img alt="SmartTrash: the safety-first disk cleaner for developers" src=".github/assets/banner-dark.svg" width="100%">
+  </picture>
+</a>
 
-SmartTrash finds disk usage that can be regenerated, such as dependency folders, build outputs, virtual environments, toolchain caches, and OS and browser caches. It shows what each item is, why it matched and how to rebuild it. Nothing is removed until you confirm, and by default removal goes to the system Trash, so it can be undone.
+<br>
 
+[![Go version](https://img.shields.io/github/go-mod/go-version/avik-root/SmartTrash?style=for-the-badge&logo=go&logoColor=white&label=Go&labelColor=0b0c10&color=a9b1ff)](go.mod)
+[![Platforms](https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-supported-8ccff2?style=for-the-badge&labelColor=0b0c10)](#platform-guides)
+[![License](https://img.shields.io/github/license/avik-root/SmartTrash?style=for-the-badge&labelColor=0b0c10&color=7fdcb9)](LICENSE)
+[![Telemetry](https://img.shields.io/badge/telemetry-none-f2f3f5?style=for-the-badge&labelColor=0b0c10)](#safety-model)
+
+[![Stars](https://img.shields.io/github/stars/avik-root/SmartTrash?style=flat-square&logo=github&labelColor=0b0c10&color=a9b1ff)](https://github.com/avik-root/SmartTrash/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/avik-root/SmartTrash?style=flat-square&labelColor=0b0c10&color=8ccff2)](https://github.com/avik-root/SmartTrash/commits/main)
+[![Code size](https://img.shields.io/github/languages/code-size/avik-root/SmartTrash?style=flat-square&labelColor=0b0c10&color=b9b2f7)](https://github.com/avik-root/SmartTrash)
+[![CGO](https://img.shields.io/badge/CGO-not%20required-b9b2f7?style=flat-square&labelColor=0b0c10)](#development)
+[![Built by itsavik](https://img.shields.io/badge/built%20by-itsavik-f2f3f5?style=flat-square&labelColor=0b0c10)](https://itsavik.com)
+
+**Find the gigabytes your builds left behind. Remove them only after you say yes.**
+
+[Quick start](#quick-start) · [Platform guides](#platform-guides) · [Usage](#usage) · [Safety model](#safety-model) · [Architecture](#architecture) · [Website](#website)
+
+</div>
+
+<br>
+
+<p align="center">
+  <img src=".github/assets/demo.svg" width="100%" alt="A terminal session. smarttrash scan ~/code lists seven rebuildable folders, 9.0 GB in total, and deletes nothing. smarttrash protect check ~/.ssh reports that the folder is protected: credentials and keys.">
+</p>
+
+SmartTrash is a disk cleaner for developer machines, with a terminal UI, a local web UI and a scriptable CLI in one Go binary for macOS, Linux and Windows. It finds disk usage that can be regenerated, such as dependency folders, build outputs, virtual environments, toolchain caches and OS and browser caches. For each item it shows what the item is, why it matched and how to rebuild it.
+
+> [!IMPORTANT]
+> Nothing is removed until you confirm it. By default, removed items go to the system Trash or Recycle Bin, so you can undo the removal. High-risk items also need your account password, their typed name and a math check.
+
+## Why SmartTrash
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <img src=".github/assets/icons/evidence.svg" width="44" height="44" alt=""><br>
+      <b>Allowlist, not denylist</b><br>
+      <sub>It offers only folders that match a rule backed by evidence on disk. For example, <code>node_modules</code> must have a <code>package.json</code> next to it.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/assets/icons/shield.svg" width="44" height="44" alt=""><br>
+      <b>Fail closed</b><br>
+      <sub>It identifies the OS first and has the protected system paths built in. On a system it cannot verify, it runs read-only.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/assets/icons/consent.svg" width="44" height="44" alt=""><br>
+      <b>Explicit consent</b><br>
+      <sub>You confirm every removal. High-risk items need three checks, and scanning the whole system needs a one-time typed grant.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
+      <img src=".github/assets/icons/undo.svg" width="44" height="44" alt=""><br>
+      <b>Reversible by default</b><br>
+      <sub>Removed items go to the Trash or Recycle Bin. Every session is recorded in a journal, so you can undo it or purge it later.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/assets/icons/interfaces.svg" width="44" height="44" alt=""><br>
+      <b>Three interfaces</b><br>
+      <sub>A keyboard-driven terminal UI, a local web UI with a treemap, and a CLI with JSON output. All three use the same safety rules.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <img src=".github/assets/icons/offline.svg" width="44" height="44" alt=""><br>
+      <b>Self-contained</b><br>
+      <sub>One static binary, built without CGO. It makes no network requests and sends no telemetry.</sub>
+    </td>
+  </tr>
+</table>
+
+### How it decides
+
+```mermaid
+flowchart LR
+    A([Scan a folder]) --> B{Matches a rule<br/>with evidence?}
+    B -- no --> N[Never shown]
+    B -- yes --> C{Safety guard:<br/>protected or<br/>git-tracked?}
+    C -- blocked --> N
+    C -- allowed --> D[You review it:<br/>size, risk,<br/>rebuild command]
+    D --> E{You confirm?}
+    E -- no --> S[Left in place]
+    E -- yes --> F{Revalidate:<br/>same file,<br/>still junk?}
+    F -- changed --> S
+    F -- yes --> T[(Trash or Recycle Bin<br/>plus a journal entry for undo)]
+    classDef stop fill:#f39aae22,stroke:#f39aae
+    classDef go fill:#7fdcb922,stroke:#7fdcb9
+    class N,S stop
+    class T go
 ```
- SmartTrash › Results                                            97 items · 31.2 GB
- ▾ [■] ~/code/shop-api (3)                         2.4 GB ██████████████   3mo ago
-       [✓] dist                  JavaScript  safe     310 MB ██▏
-       [ ] node_modules          JavaScript  moderate 1.9 GB ████████████▉
- ▾ [✓] Developer caches (6)                       14.1 GB █████████████▉
-       [✓] ~/.npm/_cacache       Cache       safe    11.7 GB ███████████▋
- ▾ [-] High-storage folders (view only) (12)       74.1 GB
-       [-] ~/Library/Developer/CoreSimulator/Devices  view-only  11.2 GB
- Selected 41 · 22.9 GB   space select · / filter · s sort · tab group · enter clean
+
+## Quick start
+
+```sh
+git clone https://github.com/avik-root/SmartTrash.git && cd SmartTrash
+go build -o ~/.local/bin/smarttrash ./cmd/smarttrash    # Windows: see the Windows guide
+
+smarttrash                  # terminal UI; the setup wizard runs on first launch
+smarttrash web              # local web UI in your browser
+smarttrash scan ~/code      # report only; deletes nothing
 ```
 
-**Design principles**
+> [!TIP]
+> Not sure about a folder? `smarttrash rules test PATH` shows which rule matches it and how to rebuild it. `smarttrash protect check PATH` explains why a path can never be deleted.
 
-- **Fail closed.** The OS is identified before anything else. Protected system paths are compiled in. On a system SmartTrash cannot verify, it runs read-only.
-- **Allowlist, not denylist.** Only folders matched by a rule with on-disk evidence are offered. For example, `node_modules` must have a `package.json` next to it.
-- **Explicit consent.** Every removal is confirmed. High-risk items also need your account password, their typed name and a math check. Scanning the whole system requires a one-time typed grant.
-- **Reversible by default.** Removal goes to the Trash or Recycle Bin, and each session is journaled so it can be undone or purged.
-- **Self-contained.** Static binary, no CGO, no network access, no telemetry.
+| | Terminal UI | Web UI | CLI |
+|---|---|---|---|
+| **Start with** | `smarttrash` | `smarttrash web` | `smarttrash scan`, `clean`, `history`, … |
+| **Best for** | Fast, keyboard-driven cleanup | Exploring with a treemap and charts | Reports, scripts and `--json` output |
+| **Removes items** | After per-item confirmation | After per-item confirmation, behind sign-in | Only with `clean`, and only in an interactive terminal |
 
-## Contents
+## Platform guides
 
-- [Requirements](#requirements)
-- [macOS guide](#macos-guide): install Go, build, use
-- [Linux guide](#linux-guide): install Go, build, use
-- [Windows guide](#windows-guide): install Go, build, use
-- [Usage reference](#usage-reference)
-- [Detection](#detection)
-- [Safety model](#safety-model)
-- [Architecture](#architecture)
-- [Configuration](#configuration)
-- [Development](#development)
-- [Troubleshooting](#troubleshooting)
-- [Website](#website)
-- [Author](#author)
-- [License](#license)
+<p align="center">
+  <a href="#macos-guide"><img alt="macOS guide" src="https://img.shields.io/badge/macOS-guide-a9b1ff?style=for-the-badge&logo=apple&logoColor=white&labelColor=0b0c10"></a>
+  <a href="#linux-guide"><img alt="Linux guide" src="https://img.shields.io/badge/Linux-guide-8ccff2?style=for-the-badge&logo=linux&logoColor=white&labelColor=0b0c10"></a>
+  <a href="#windows-guide"><img alt="Windows guide" src="https://img.shields.io/badge/Windows-guide-7fdcb9?style=for-the-badge&labelColor=0b0c10"></a>
+</p>
 
-## Requirements
-
-SmartTrash is built from source with the Go toolchain. The resulting binary has no runtime dependencies.
+Each guide covers installing Go, building and installing SmartTrash, using it on that OS, and updating or uninstalling it. SmartTrash is built from source with the Go toolchain, and the binary has no runtime dependencies.
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
@@ -56,13 +138,13 @@ SmartTrash is built from source with the Go toolchain. The resulting binary has 
 | Terminal | Terminal, iTerm2 or similar | Any terminal emulator | Windows Terminal recommended |
 
 - **Go.** The minimum version comes from the `go` line in `go.mod`. Go 1.21 and later can fetch a newer toolchain by itself. If your Go is older than 1.27.4, set `GOTOOLCHAIN=auto` when building and Go downloads the required version. OS support for each Go release is listed at [go.dev/wiki/MinimumRequirements](https://go.dev/wiki/MinimumRequirements).
-- **Git.** It is used to clone the repository. At runtime it checks whether generic folders such as `build/` and `dist/` are git-ignored. Without Git, those folders are rated *caution*.
+- **Git.** It is used to clone the repository. At runtime, SmartTrash uses it to check whether generic folders such as `build/` and `dist/` are git-ignored. Without Git, those folders are rated *caution*.
 - **Terminal.** The terminal UI needs at least 60×18 cells.
 - **Linux.** If neither `/etc/os-release` nor `/usr/lib/os-release` can be read, SmartTrash cannot verify the system and runs read-only.
 
-## macOS guide
+### macOS guide
 
-### 1. Install Go on macOS
+#### 1. Install Go on macOS
 
 Use either Homebrew or the official installer.
 
@@ -87,7 +169,7 @@ git --version
 
 Git comes with the Xcode Command Line Tools. If `git --version` offers to install them, accept, or run `xcode-select --install`. `brew install git` also works.
 
-### 2. Build and install SmartTrash on macOS
+#### 2. Build and install SmartTrash on macOS
 
 ```sh
 git clone https://github.com/avik-root/SmartTrash.git
@@ -110,9 +192,10 @@ smarttrash version
 smarttrash doctor   # platform, permission and configuration checks
 ```
 
-A binary you build yourself is not quarantined, so Gatekeeper does not block it. A binary copied from elsewhere (downloaded or AirDropped) is quarantined. Clear the flag before running it: `xattr -d com.apple.quarantine ~/.local/bin/smarttrash`.
+> [!NOTE]
+> Gatekeeper does not block a binary you build yourself, because it is not quarantined. A binary copied from elsewhere (downloaded or AirDropped) is quarantined. Clear the flag before you run it: `xattr -d com.apple.quarantine ~/.local/bin/smarttrash`.
 
-### 3. Use SmartTrash on macOS
+#### 3. Use SmartTrash on macOS
 
 ```sh
 smarttrash                # terminal UI; the setup wizard runs on first launch
@@ -120,29 +203,34 @@ smarttrash web            # web UI in your default browser
 smarttrash scan ~/code    # report only; deletes nothing
 ```
 
-- **Full Disk Access (optional).** macOS hides some folders from apps that lack this permission, and a deep scan skips them. To include them:
+- **Full Disk Access (optional).** macOS hides some folders from apps without this permission, and a deep scan skips them. To include them:
   1. Open System Settings › Privacy & Security › Full Disk Access.
-  2. Enable your terminal app (Terminal, iTerm2 and so on).
+  2. Turn it on for your terminal app (Terminal, iTerm2 and so on).
   3. Restart the terminal.
 
   `smarttrash doctor` shows whether it is granted.
 - **Where removed items go.** Items are moved by rename to `~/.Trash`, or to the drive's `.Trashes` folder on external volumes. `smarttrash undo` puts them back at their original paths. Emptying the Trash, or running `smarttrash purge`, deletes them for good.
-- **What a deep scan adds on macOS.**
-  - Removable after confirmation:
-    - per-app folders in `~/Library/Caches`, and `~/Library/Logs`
-    - `$TMPDIR` entries untouched for 7 days
-    - old iOS software updates
-    - Xcode DerivedData, Archives and device support files, and simulator caches
-    - CocoaPods, Carthage, SwiftPM and Homebrew download caches
-  - View only, with advice:
-    - iOS simulator devices
-    - `/Library/Caches` and `/Library/Updates`, which macOS manages
-    - iPhone and iPad backups, which you manage in Finder
-- **Always protected.** Examples are `/System`, `/usr`, `/Library`, `/Applications`, `~/Library/Containers`, Mail, Messages, Keychains, iCloud Drive and `~/.Trash` itself. Inside `~/Library`, only known cache folders can be removed.
 - **Reveal** (`o` in the terminal UI, the Reveal button in the web UI) selects the item in Finder.
-- **Files.** Settings are in `~/Library/Application Support/smarttrash/config.toml` and history in `~/Library/Application Support/smarttrash/state/`.
+- **Files.** Settings are in `~/Library/Application Support/smarttrash/config.toml`, and history is in `~/Library/Application Support/smarttrash/state/`.
 
-### 4. Update or uninstall on macOS
+<details>
+<summary><b>What a deep scan adds on macOS, and what is always protected</b></summary>
+
+- Removable after confirmation:
+  - per-app folders in `~/Library/Caches`, and `~/Library/Logs`
+  - `$TMPDIR` entries untouched for 7 days
+  - old iOS software updates
+  - Xcode DerivedData, Archives and device support files, and simulator caches
+  - CocoaPods, Carthage, SwiftPM and Homebrew download caches
+- View only, with advice:
+  - iOS simulator devices
+  - `/Library/Caches` and `/Library/Updates`, which macOS manages
+  - iPhone and iPad backups, which you manage in Finder
+- **Always protected.** Examples are `/System`, `/usr`, `/Library`, `/Applications`, `~/Library/Containers`, Mail, Messages, Keychains, iCloud Drive and `~/.Trash` itself. Inside `~/Library`, only known cache folders can be removed.
+
+</details>
+
+#### 4. Update or uninstall on macOS
 
 ```sh
 # Update: pull, then rebuild over the installed binary
@@ -156,9 +244,9 @@ rm -rf ~/Library/Application\ Support/smarttrash
 
 Items already in the Trash stay there after you uninstall. Without the history, `smarttrash undo` can no longer restore them, so move them back from the Trash in Finder.
 
-## Linux guide
+### Linux guide
 
-### 1. Install Go on Linux
+#### 1. Install Go on Linux
 
 **Official release (recommended).** Distribution packages often lag behind the Go version this project needs.
 
@@ -175,7 +263,7 @@ source ~/.profile
 go version
 ```
 
-`~/.profile` is read by login shells. If a new terminal still cannot find `go`, add the same `export` line to `~/.bashrc` or `~/.zshrc`. Install Git with your package manager if `git --version` fails.
+Login shells read `~/.profile`. If a new terminal still cannot find `go`, add the same `export` line to `~/.bashrc` or `~/.zshrc`. If `git --version` fails, install Git with your package manager.
 
 **Distribution package**
 
@@ -189,7 +277,7 @@ go version
 
 If `go version` reports a version older than 1.27.4, put `GOTOOLCHAIN=auto` in front of the build command below, and Go downloads the required toolchain.
 
-### 2. Build and install SmartTrash on Linux
+#### 2. Build and install SmartTrash on Linux
 
 ```sh
 git clone https://github.com/avik-root/SmartTrash.git
@@ -215,7 +303,7 @@ smarttrash version
 smarttrash doctor
 ```
 
-### 3. Use SmartTrash on Linux
+#### 3. Use SmartTrash on Linux
 
 ```sh
 smarttrash                # terminal UI; the setup wizard runs on first launch
@@ -223,23 +311,11 @@ smarttrash web            # web UI in your default browser
 smarttrash scan ~/code    # report only; deletes nothing
 ```
 
-- **Run as your normal user, not with `sudo`.** SmartTrash refuses to run as root (exit code `4`) and never needs elevation. For system-owned space, it reports the command to run yourself (see the table below).
-- **Where removed items go.** Items go to the FreeDesktop.org Trash in `~/.local/share/Trash` (or `$XDG_DATA_HOME/Trash`). They appear in GNOME Files, Dolphin and other file managers, and you can restore them there. On other drives, SmartTrash uses that drive's `.Trash/<uid>` or `.Trash-<uid>` folder. If a location has no usable trash, the item fails with `no trash available for this location`; SmartTrash never silently falls back to permanent deletion. `smarttrash undo` restores items to their original paths.
-- **What a deep scan adds on Linux.** Removable after confirmation:
-  - per-app folders in `~/.cache` (`$XDG_CACHE_HOME`)
-  - your own files in `/tmp` untouched for 7 days (X11, systemd, tmux and ssh sockets are skipped)
+> [!WARNING]
+> Run SmartTrash as your normal user, not with `sudo`. It refuses to run as root (exit code `4`) and never needs elevation. For system-owned space, it shows the command for you to run yourself (see the table below).
 
-  It also reports the following system-managed space, view only, with the command to free it:
-
-  | Item | Path | Command to free it |
-  |---|---|---|
-  | Package manager cache | `/var/cache/apt/archives`, `/var/cache/pacman/pkg`, `/var/cache/dnf`, `/var/cache/yum`, `/var/cache/zypp/packages` | `sudo apt-get clean`, `sudo pacman -Sc`, `sudo dnf clean all`, `sudo zypper clean` |
-  | systemd journal | `/var/log/journal` | `sudo journalctl --vacuum-size=200M` |
-  | Snap revisions | `/var/lib/snapd/snaps` | `sudo snap set system refresh.retain=2`, then remove disabled revisions |
-  | Docker data | `/var/lib/docker` | `docker system df`, then `docker system prune` |
-
-- **Always protected.** Examples are `/etc`, `/usr`, `/var`, `/boot`, `/proc`, `/opt`, `/snap`, `/nix`, `~/snap`, Flatpak app data (`~/.var/app`), keyrings and your Trash folder. In `/tmp`, only your own stale entries can be removed.
-- **WSL** is detected automatically. Drives under `/mnt/<drive>` get the Windows protections, and they are skipped unless you include them.
+- **Where removed items go.** Items go to the FreeDesktop.org Trash in `~/.local/share/Trash` (or `$XDG_DATA_HOME/Trash`). They appear in GNOME Files, Dolphin and other file managers, and you can restore them there. On other drives, SmartTrash uses that drive's `.Trash/<uid>` or `.Trash-<uid>` folder. If a location has no usable trash, the item fails with `no trash available for this location`. SmartTrash never silently falls back to permanent deletion. `smarttrash undo` restores items to their original paths.
+- **WSL** is detected automatically. Drives under `/mnt/<drive>` get the Windows protections and are skipped unless you include them.
 - **Containers.** Inside Docker or Podman, only the container's filesystem is visible.
 - **Reveal and browser.** Reveal opens the containing folder with `xdg-open`, and `smarttrash web` opens the browser the same way. Without a desktop session or `xdg-utils`, run `smarttrash web --no-open` and open the printed link yourself.
 - **Remote machines.** The web UI listens only on the remote host's loopback, so forward the port over SSH. Use the same port number on both ends, because the server accepts only requests addressed to `127.0.0.1:<port>` or `localhost:<port>`:
@@ -250,9 +326,30 @@ smarttrash scan ~/code    # report only; deletes nothing
   ```
 
   Then open the printed link in your local browser.
-- **Files.** Settings are in `~/.config/smarttrash/config.toml` (`$XDG_CONFIG_HOME`) and history in `~/.local/state/smarttrash/` (`$XDG_STATE_HOME`).
+- **Files.** Settings are in `~/.config/smarttrash/config.toml` (`$XDG_CONFIG_HOME`), and history is in `~/.local/state/smarttrash/` (`$XDG_STATE_HOME`).
 
-### 4. Update or uninstall on Linux
+<details>
+<summary><b>What a deep scan adds on Linux, and what is always protected</b></summary>
+
+Removable after confirmation:
+
+- per-app folders in `~/.cache` (`$XDG_CACHE_HOME`)
+- your own files in `/tmp` untouched for 7 days (X11, systemd, tmux and ssh sockets are skipped)
+
+It also reports this system-managed space, view only, with the command to free it:
+
+| Item | Path | Command to free it |
+|---|---|---|
+| Package manager cache | `/var/cache/apt/archives`, `/var/cache/pacman/pkg`, `/var/cache/dnf`, `/var/cache/yum`, `/var/cache/zypp/packages` | `sudo apt-get clean`, `sudo pacman -Sc`, `sudo dnf clean all`, `sudo zypper clean` |
+| systemd journal | `/var/log/journal` | `sudo journalctl --vacuum-size=200M` |
+| Snap revisions | `/var/lib/snapd/snaps` | `sudo snap set system refresh.retain=2`, then remove disabled revisions |
+| Docker data | `/var/lib/docker` | `docker system df`, then `docker system prune` |
+
+**Always protected.** Examples are `/etc`, `/usr`, `/var`, `/boot`, `/proc`, `/opt`, `/snap`, `/nix`, `~/snap`, Flatpak app data (`~/.var/app`), keyrings and your Trash folder. In `/tmp`, only your own stale entries can be removed.
+
+</details>
+
+#### 4. Update or uninstall on Linux
 
 ```sh
 # Update: pull, then rebuild over the installed binary
@@ -266,11 +363,11 @@ rm -rf ~/.config/smarttrash ~/.local/state/smarttrash
 
 If you set `XDG_CONFIG_HOME` or `XDG_STATE_HOME`, remove the `smarttrash` folders there instead.
 
-## Windows guide
+### Windows guide
 
 The commands below are for PowerShell. Windows Terminal is recommended for full color and Unicode rendering. It is built into Windows 11 and available from the Microsoft Store on Windows 10.
 
-### 1. Install Go on Windows
+#### 1. Install Go on Windows
 
 Use either winget or the official installer.
 
@@ -295,7 +392,7 @@ go version          # go version go1.27.4 windows/amd64, or newer
 git --version
 ```
 
-### 2. Build and install SmartTrash on Windows
+#### 2. Build and install SmartTrash on Windows
 
 Use a normal terminal, not one opened with "Run as administrator".
 
@@ -323,9 +420,10 @@ smarttrash version
 smarttrash doctor
 ```
 
-A binary you build yourself has no "downloaded from the internet" mark, so SmartScreen does not prompt. If you copy in a downloaded `smarttrash.exe`, run `Unblock-File` on it first.
+> [!NOTE]
+> A binary you build yourself has no "downloaded from the internet" mark, so SmartScreen does not prompt. If you copy in a downloaded `smarttrash.exe`, run `Unblock-File` on it first.
 
-### 3. Use SmartTrash on Windows
+#### 3. Use SmartTrash on Windows
 
 ```powershell
 smarttrash                   # terminal UI; the setup wizard runs on first launch
@@ -336,21 +434,26 @@ smarttrash scan "$HOME\code" # report only; deletes nothing
 - **Run without administrator rights.** SmartTrash refuses to run elevated (exit code `4`) and never needs elevation.
 - **Where removed items go.** Items go to the Recycle Bin through the Windows shell. If an item is too large for the Recycle Bin, Windows asks before deleting it permanently. To restore an item, open the Recycle Bin in Explorer and choose Restore. `smarttrash undo` and `smarttrash purge` do not apply on Windows, because the Recycle Bin does not report where it stored an item.
 - **Paths.** Local drive paths (`C:\…`, `D:\…`) are supported. Network paths (`\\server\share`) are not. A drive root such as `D:\` counts as a whole drive, so scanning it needs the deep-scan permission.
-- **What a deep scan adds on Windows.**
-  - Removable after confirmation:
-    - `%TEMP%` entries untouched for 7 days
-    - under `%LOCALAPPDATA%`: Internet cache, crash dumps, Windows Error Reporting files, and DirectX, NVIDIA and AMD shader caches
-    - Chrome, Edge, Brave and Firefox caches (close the browser first). History, passwords and cookies are never touched.
-  - View only: `C:\Windows\Temp`, `C:\Windows\SoftwareDistribution\Download`, `C:\Windows\Logs\CBS` and `C:\Windows.old`. To clean these, use Settings › System › Storage › Temporary files, or run `cleanmgr` as administrator.
+- **Reveal** selects the item in Explorer. `smarttrash web` opens your default browser.
+- **Files.** Settings are in `%APPDATA%\smarttrash\config.toml`, and history is in `%LOCALAPPDATA%\smarttrash\`.
+
+<details>
+<summary><b>What a deep scan adds on Windows, and what is always protected</b></summary>
+
+- Removable after confirmation:
+  - `%TEMP%` entries untouched for 7 days
+  - under `%LOCALAPPDATA%`: Internet cache, crash dumps, Windows Error Reporting files, and DirectX, NVIDIA and AMD shader caches
+  - Chrome, Edge, Brave and Firefox caches (close the browser first). History, passwords and cookies are never touched.
+- View only: `C:\Windows\Temp`, `C:\Windows\SoftwareDistribution\Download`, `C:\Windows\Logs\CBS` and `C:\Windows.old`. To clean these, use Settings › System › Storage › Temporary files, or run `cleanmgr` as administrator.
 - **Always protected.** Examples are:
   - `C:\Windows`, `Program Files`, `ProgramData`, your OneDrive folder and other users' profiles
   - system items on each drive, such as `$Recycle.Bin`, `System Volume Information` and `pagefile.sys`
 
   Inside `AppData`, only known cache folders can be removed.
-- **Reveal** selects the item in Explorer. `smarttrash web` opens your default browser.
-- **Files.** Settings are in `%APPDATA%\smarttrash\config.toml` and history in `%LOCALAPPDATA%\smarttrash\`.
 
-### 4. Update or uninstall on Windows
+</details>
+
+#### 4. Update or uninstall on Windows
 
 ```powershell
 # Update: pull, then rebuild over the installed binary
@@ -365,9 +468,11 @@ $p = ([Environment]::GetEnvironmentVariable("Path", "User") -split ';' | Where-O
 Remove-Item "$env:APPDATA\smarttrash", "$env:LOCALAPPDATA\smarttrash" -Recurse -ErrorAction SilentlyContinue
 ```
 
-## Usage reference
+<div align="right"><a href="#readme-top">Back to top</a></div>
 
-Commands, keys and the web UI are the same on every OS. Platform differences are covered in the guides above.
+## Usage
+
+Commands, keys and the web UI are the same on every OS. The platform guides above cover the differences.
 
 ### Interactive terminal UI
 
@@ -375,17 +480,38 @@ Commands, keys and the web UI are the same on every OS. Platform differences are
 smarttrash
 ```
 
-The first run opens a short setup wizard. It shows the detected system, loads the protection tables for the OS, picks the default scan scope (workspace folders are discovered automatically), and optionally grants whole-system scanning. It also sets the removal preferences. Later runs open straight to the dashboard.
+The first run opens a short setup wizard. It shows the detected system, loads the protection tables for the OS, and picks the default scan scope (it finds workspace folders automatically). It can also grant whole-system scanning, and it sets your removal preferences. Later runs open straight to the dashboard.
 
-Results keys: `↑↓` move · `space` toggle item or group · `←→` collapse or expand · `a` / `n` / `i` select all, none or invert · `A` safe only · `/` filter · `s` sort · `tab` group by project or ecosystem · `d` details · `o` reveal in file manager · `x` always exclude · `r` rescan · `enter` review and clean · `?` help.
+| Keys | Action | Keys | Action |
+|---|---|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd> | Move | <kbd>/</kbd> | Filter |
+| <kbd>Space</kbd> | Toggle an item or group | <kbd>s</kbd> | Sort |
+| <kbd>←</kbd> <kbd>→</kbd> | Collapse or expand | <kbd>Tab</kbd> | Group by project or ecosystem |
+| <kbd>a</kbd> <kbd>n</kbd> <kbd>i</kbd> | Select all, none or invert | <kbd>d</kbd> | Details |
+| <kbd>A</kbd> | Select safe items only | <kbd>o</kbd> | Reveal in the file manager |
+| <kbd>x</kbd> | Always exclude | <kbd>r</kbd> | Rescan |
+| <kbd>Enter</kbd> | Review and clean | <kbd>?</kbd> | Help |
 
-At the confirmation step, each item gets its own prompt: `y` remove · `n` skip · `a` yes to all remaining · `q` stop. Items rated *caution* are always prompted individually, and need three checks in a row:
+At the confirmation step, each item gets its own prompt: <kbd>y</kbd> remove · <kbd>n</kbd> skip · <kbd>a</kbd> yes to all remaining · <kbd>q</kbd> stop. Items rated *caution* are always confirmed one at a time and need three checks in a row:
 
-1. **Password.** The password of your account, checked by the operating system (see the web UI's sign-in below). It is never stored.
-2. **Type the name.** The item's exact name.
-3. **Math check.** A short question such as `7 × 8 + 13`. A wrong answer gets a new question.
+```mermaid
+sequenceDiagram
+    actor You
+    participant ST as SmartTrash
+    participant OS as Operating system
+    You->>ST: Remove a caution item
+    ST->>You: 1. Account password
+    You->>ST: password
+    ST->>OS: Verify it (never stored or logged)
+    OS-->>ST: Correct
+    ST->>You: 2. Type the item's exact name
+    You->>ST: build
+    ST->>You: 3. Solve 7 × 8 + 13
+    You->>ST: 69
+    ST->>ST: Revalidate the path, then move it to the Trash
+```
 
-Three wrong attempts at any step skip the item. On a system where SmartTrash cannot verify passwords, the terminal UI asks for the name and the math check only.
+Three wrong attempts at any step skip the item, and a wrong math answer gets a new question. On a system where SmartTrash cannot verify passwords, the terminal UI asks only for the name and the math check.
 
 ### Web UI
 
@@ -395,7 +521,7 @@ smarttrash web --port 8080 --no-open
 smarttrash web --no-login              # skip the sign-in (single-user machines)
 ```
 
-**Sign-in.** The page asks for the password of the account that started `smarttrash web` before it shows anything. The operating system checks it, and SmartTrash never stores or logs it:
+**Sign-in.** Before the page shows anything, it asks for the password of the account that started `smarttrash web`. The operating system checks it, and SmartTrash never stores or logs it:
 
 | OS | How the password is checked |
 |---|---|
@@ -403,22 +529,24 @@ smarttrash web --no-login              # skip the sign-in (single-user machines)
 | Linux | The PAM helper `unix_chkpwd`, the same one screen lockers use |
 | Windows | The Windows logon API (`LogonUser`). With a Microsoft account, use its password, not the PIN. |
 
-If SmartTrash cannot verify passwords on your system, `smarttrash web` refuses to start and says why; use the terminal UI or `--no-login`. `smarttrash doctor` shows whether the check is available.
+If SmartTrash cannot verify passwords on your system, `smarttrash web` refuses to start and says why. Use the terminal UI or `--no-login` instead. `smarttrash doctor` shows whether the check is available.
 
 The web UI offers the same workflow with more room to explore:
-- a sidebar layout with a command palette (`⌘K` / `Ctrl K`), keyboard shortcuts (`?`) and a light, dark or system theme
-- an overview of free space per drive, the last scan and space reclaimed over time
+
+- a sidebar layout with a command palette (<kbd>⌘</kbd> <kbd>K</kbd> / <kbd>Ctrl</kbd> <kbd>K</kbd>), keyboard shortcuts (<kbd>?</kbd>) and a light, dark or system theme
+- an overview of free space per drive, the last scan and the space reclaimed over time
 - a live scan view with elapsed time, throughput and space found per ecosystem
 - a zoomable squarified treemap, and breakdowns by ecosystem, activity age and risk
 - a sortable, filterable, grouped result list with keyboard control, quick selections and a details drawer
-- CSV and JSON export of the shown results (CSV cells are escaped against formula injection)
+- CSV and JSON export of the results shown (CSV cells are escaped against formula injection)
 - the per-item confirmation flow, with the three checks for high-risk items
 - history with totals, a chart, undo and purge
-- the full settings editor, appearance and an About panel
+- the full settings editor, appearance settings and an About panel
 
 It uses the same configuration, rules, safety guard and journal as the terminal UI.
 
-The server is meant to be safe on a shared machine:
+<details>
+<summary><b>How the local server stays safe on a shared machine</b></summary>
 
 | Control | Detail |
 |---|---|
@@ -434,10 +562,13 @@ The server is meant to be safe on a shared machine:
 | Assets | Embedded in the binary with `go:embed`. No CDN or external requests. |
 
 Typed confirmations are enforced by the server, not only by the page:
+
 - deep-scan consent requires `scan system`
 - permanent deletion requires `delete`
 - purge requires `purge`
 - caution items require the password, the typed name and the math answer, even with `--no-login`
+
+</details>
 
 ### Scripting
 
@@ -477,7 +608,9 @@ smarttrash protect check /some/path      # explain whether a path is protected a
 | `smarttrash config path\|show` | Locate or print the configuration |
 | `smarttrash version` | Version, rule catalog version and credits |
 
-Global flags: `--no-color`, `--no-anim`, `--allow-elevated`. SmartTrash refuses to run as root or Administrator unless `--allow-elevated` is passed, and it never needs elevation.
+Global flags: `--no-color`, `--no-anim`, `--allow-elevated`. SmartTrash refuses to run as root or Administrator unless you pass `--allow-elevated`, and it never needs elevation.
+
+<div align="right"><a href="#readme-top">Back to top</a></div>
 
 ## Detection
 
@@ -490,46 +623,56 @@ Global flags: `--no-color`, `--no-anim`, `--allow-elevated`. SmartTrash refuses 
 | High-storage (deep scan) | Folders of 500 MB or more, files of 1 GB or more, simulators, iOS backups, Docker data, large app data | View only, with advice |
 
 Rules are evidence-based. `target/` requires `Cargo.toml` or `pom.xml`, and a virtualenv must contain `pyvenv.cfg`. Generic names such as `build/` and `dist/` must be git-ignored or untracked, or they are raised to *caution*. Each item carries a risk level:
-- **safe**: regenerated automatically
-- **moderate**: needs a reinstall or rebuild; not preselected in projects active within `stale_days`
-- **caution**: expensive or impossible to regenerate; never preselected, always confirmed on its own
+
+| Risk | Meaning | Preselected |
+|---|---|---|
+| ![safe](https://img.shields.io/badge/safe-7fdcb9?style=flat-square) | Regenerated automatically | Yes |
+| ![moderate](https://img.shields.io/badge/moderate-f1cf7a?style=flat-square) | Needs a reinstall or rebuild | Not in projects active within `stale_days` |
+| ![caution](https://img.shields.io/badge/caution-f39aae?style=flat-square) | Expensive or impossible to regenerate | Never; always confirmed on its own |
 
 ## Safety model
 
-Protection is layered. An item must pass every layer, both when it is discovered and again immediately before it is removed.
+An item must pass every layer of protection, both when it is discovered and again immediately before it is removed.
 
-1. **Platform identification.** OS, version, architecture, volumes and mount points are detected first. If the system cannot be verified, SmartTrash runs read-only: scanning works and removal is disabled.
+1. **Platform identification.** SmartTrash detects the OS, version, architecture, volumes and mount points first. If it cannot verify the system, it runs read-only: scanning works and removal is disabled.
 2. **Compiled-in protected paths**, in three tiers:
    - *Forbidden*: never read or deleted, for example `/`, `/System`, `/usr`, `C:\Windows`, `Program Files`, `~/.ssh` and cloud-synced folders.
    - *Restricted*: only exact allowlisted caches inside may be removed, for example `~/Library`, `AppData` and `/tmp`.
    - *Anchors*: never deleted themselves, for example home, Desktop and Documents.
 
-   User configuration can add protected paths but cannot remove built-in ones (`smarttrash protect list`).
+   Your configuration can add protected paths but cannot remove built-in ones (`smarttrash protect list`).
 3. **Structural rules.**
    - Mount points, drive roots, hidden folders directly under home, and anything fewer than three levels deep are never deletable.
    - Version-control directories (`.git`, `.hg`, `.svn`, …) are protected everywhere.
    - A candidate that contains a repository is never offered, and the permanent remover refuses to delete one.
 4. **Evidence and git state.** A rule matches only if its marker files exist. Generic candidates are checked with `git ls-files`, so tracked files are never offered.
 5. **Per-folder opt-out.** A `.smarttrashkeep` file excludes its folder and everything inside it.
-6. **Consent.** Whole-system scanning requires typing `scan system` once. This also applies to choosing `/`, a drive root, a mount point or a parent of the home folder as a "project" or workspace folder. Every removal is confirmed. Batch mode asks once per batch, and requires typing `delete` for permanent mode or for selections of 10 GB or more. Items rated caution are always confirmed one at a time, with the account password, the typed name and a math check.
-7. **Revalidation before removal.** Immediately before each item is removed, the guard runs again. The path must not have become a symlink, it must be the same filesystem object (inode or file ID), and its markers and rule must still hold. Anything that changed is skipped and reported.
+6. **Consent.** Whole-system scanning requires typing `scan system` once. The same applies to choosing `/`, a drive root, a mount point or a parent of the home folder as a "project" or workspace folder. Every removal is confirmed. Batch mode asks once per batch, and requires typing `delete` for permanent mode or for selections of 10 GB or more. Items rated caution are always confirmed one at a time, with the account password, the typed name and a math check.
+7. **Revalidation before removal.** The guard runs again immediately before each item is removed. The path must not have become a symlink, it must be the same filesystem object (inode or file ID), and its markers and rule must still hold. Anything that changed is skipped and reported.
 8. **Reversible removal and journal.** Items are moved to the native Trash:
    - macOS: `~/.Trash` or the per-volume `.Trashes`, by rename
-   - Linux: FreeDesktop.org trash specification
-   - Windows: Recycle Bin, via the shell
+   - Linux: the FreeDesktop.org trash specification
+   - Windows: the Recycle Bin, via the shell
 
    An append-only JSONL journal is written before and after each operation, so `undo` and `purge` stay accurate even after a crash. The permanent remover never follows symlinks or crosses filesystems.
 
+> [!CAUTION]
+> Permanent mode (`general.delete_mode = "permanent"`) skips the Trash. SmartTrash asks you to type `delete` before it uses it, and it cannot undo those removals.
+
 ## Architecture
 
+```mermaid
+flowchart TB
+    cmd["cmd/smarttrash"] --> cli["internal/cli<br/>Cobra commands, exit codes"]
+    cli --> tui["internal/tui<br/>Bubble Tea terminal UI"]
+    cli --> web["internal/web<br/>net/http + embedded UI"]
+    tui --> app["internal/app<br/>Env: config, platform, guard, rules"]
+    web --> app
+    app --> platform --> safety --> rules --> scanner --> cleaner --> history
 ```
-cmd/smarttrash ──> internal/cli ──┬──> internal/tui   (Bubble Tea terminal UI)
-                                  └──> internal/web   (net/http + embedded static UI)
-                                            │
-                     internal/app (Env: config + platform + guard + rules)
-                                            │
-     platform ──> safety ──> rules ──> scanner ──> candidates ──> cleaner ──> history
-```
+
+<details>
+<summary><b>Package responsibilities</b></summary>
 
 | Package | Responsibility |
 |---|---|
@@ -548,6 +691,8 @@ cmd/smarttrash ──> internal/cli ──┬──> internal/tui   (Bubble Tea 
 | `internal/web` | Local HTTP server, JSON API, embedded HTML, CSS and JS (no build step, no frameworks) |
 | `internal/termbg` | Bounded terminal background detection that runs before the UI libraries initialize, to avoid startup stalls on silent terminals |
 
+</details>
+
 The web UI uses the same core packages as the terminal UI. Scan results are streamed incrementally (`GET /api/scan?since=N`), and cleanups run one item per request (`POST /api/clean/item`), so each confirmation maps to exactly one server-side removal.
 
 ## Configuration
@@ -561,6 +706,9 @@ The configuration file is TOML:
 | Windows | `%APPDATA%\smarttrash\config.toml` | `%LOCALAPPDATA%\smarttrash\` |
 
 `smarttrash config path` prints the resolved path. Two environment variables override the locations: `SMARTTRASH_CONFIG` for the config file and `SMARTTRASH_STATE` for the history and state directory. They are useful for tests and for isolated profiles.
+
+<details>
+<summary><b>All settings and custom rules</b></summary>
 
 | Key | Default | Description |
 |---|---|---|
@@ -580,6 +728,7 @@ The configuration file is TOML:
 | `protect.paths` | `[]` | Additional protected folders |
 
 Custom rules are validated strictly:
+
 - single folder names only: no paths, and no wildcards that match almost everything
 - no protected names
 - a rule without marker files is always *caution*
@@ -592,6 +741,8 @@ markers_any = ["elm.json"]
 risk = "safe"
 regenerate = "elm make"
 ```
+
+</details>
 
 ## Development
 
@@ -617,18 +768,25 @@ done; done
 
 The binary does not update itself, so rebuild after pulling changes.
 
-Conventions:
+<details>
+<summary><b>Conventions</b></summary>
 
-- **Fixtures.** Tests create fixtures under the package directory (`testtmp-*`, git-ignored) via `internal/testutil`, not in the system temp folder. On macOS the system temp folder is under `/private`, which the guard deliberately refuses to touch. Tests that need configuration set `SMARTTRASH_CONFIG` and `SMARTTRASH_STATE` to temporary paths, and must never use the developer's real profile.
+- **Fixtures.** Tests create fixtures under the package directory (`testtmp-*`, git-ignored) via `internal/testutil`, not in the system temp folder. On macOS, the system temp folder is under `/private`, which the guard deliberately refuses to touch. Tests that need configuration set `SMARTTRASH_CONFIG` and `SMARTTRASH_STATE` to temporary paths and must never use the developer's real profile.
 - **Adding a rule.** Add an entry to `internal/rules/catalog.go` with marker files, a risk level and a `regenerate` hint. `internal/rules/rules_test.go` checks that the catalog is well-formed and that directory rules require evidence.
-- **Changing the guard.** Extend the OS tables in `internal/safety/tables.go` and add cases to `guard_test.go`. Any change that could widen what is deletable needs a test that it does not.
+- **Changing the guard.** Extend the OS tables in `internal/safety/tables.go` and add cases to `guard_test.go`. Any change that could widen what is deletable needs a test showing that it does not.
 - **Web assets.** These are plain files in `internal/web/static`, embedded at build time. Do not add inline scripts or styles, which the CSP blocks, and never build DOM from data with `innerHTML`.
 - **Browser testing.** `SMARTTRASH_UI_HARNESS=1 go test -v -run TestUIHarness -timeout 0 ./internal/web` serves the web UI over a fixture workspace with a fake password check (`correct horse battery staple`) and prints the link. Add `SMARTTRASH_UI_NOLOGIN=1` to start it as with `--no-login`.
 - **No emoji in UI text.** Use text labels and the existing line icons.
+- **Brand files.** The logo is a bin of three layers with the middle one pulled out. `website/public/favicon.svg` (transparent; its colors follow the light or dark theme), `internal/web/static/favicon.svg` and the README art in `.github/assets/` share one geometry.
+
+</details>
 
 The product requirements and design rationale are in [PRD.md](PRD.md).
 
 ## Troubleshooting
+
+<details>
+<summary><b>Common problems and how to fix them</b></summary>
 
 | Symptom | Resolution |
 |---|---|
@@ -646,9 +804,15 @@ The product requirements and design rationale are in [PRD.md](PRD.md).
 | `no trash available for this location` (Linux, macOS) | The drive has no usable trash folder, for example because it is read-only or a trash folder cannot be created on it. Skip the item, or choose permanent mode for that cleanup. |
 | Deep scan finds little on macOS | Grant Full Disk Access to your terminal (System Settings › Privacy & Security). `smarttrash doctor` reports the current state. |
 
+</details>
+
 ## Website
 
-`website/` holds the product site and documentation. It is a React app built with Vite and animated with Motion. Every page is prerendered to static HTML, so it loads fast, is indexable and stays readable without JavaScript. Its design system follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (developer-tool and open-source landing styles), finished in a liquid glass style with a restrained palette. It needs Node.js 20.19 or later.
+`website/` holds the product site and documentation. It is a React app built with Vite and animated with Motion, and every page is prerendered to static HTML, so it loads fast, can be indexed and stays readable without JavaScript. Its design system follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (developer-tool and open-source landing styles), finished in a liquid glass style with a restrained palette. It needs Node.js 20.19 or later.
+
+- **Shows the visitor's OS.** A tiny script (`public/os.js`) detects macOS, Linux or Windows before the first paint, so install commands, keyboard hints and wording match the visitor's system from the first frame. A choice made with the OS switcher is remembered.
+- **SEO.** Each page has its own title, description, canonical URL, Open Graph and Twitter tags and JSON-LD (`SoftwareApplication`, `TechArticle`, `BreadcrumbList`). The build also writes `sitemap.xml` and `robots.txt`, and preloads the fonts.
+- **Legal pages.** The Privacy Policy and the Terms and Conditions are at `/privacy` and `/terms`. Their text lives in `website/src/legal.tsx`.
 
 ```sh
 cd website
@@ -660,12 +824,29 @@ npm run serve      # preview dist/ with the production headers, http://127.0.0.1
 
 Documentation pages are HTML files in `website/content/docs`, listed in `DOCS_NAV` in `website/build/docs-plugin.ts`.
 
-To host it on Vercel, import the repository and set **Root Directory** to `website`. `vercel.json` already sets the install and build commands, the output folder, clean URLs and security headers. Set `SITE_URL` (for example `https://smarttrash.example`) to get canonical URLs and a sitemap; on Vercel the production domain is used automatically.
+To host it on Vercel, import the repository and set **Root Directory** to `website`. `vercel.json` already sets the install and build commands, the output folder, clean URLs and security headers. Set `SITE_URL` (for example `https://smarttrash.example`) to get canonical URLs, Open Graph images and a sitemap; on Vercel, the production domain is used automatically.
+
+## Contributing
+
+Issues and pull requests are welcome. Before you open a pull request, run the checks under [Development](#development). If a change could widen what SmartTrash may delete, include a test that shows it does not. Please report bugs with your OS, terminal and the output of `smarttrash doctor`, and leave out private file paths.
 
 ## Author
 
-SmartTrash is designed and developed by **itsavik** ([itsavik.com](https://itsavik.com)). Source: [github.com/avik-root/SmartTrash](https://github.com/avik-root/SmartTrash).
+<a href="https://itsavik.com"><img src="internal/web/static/itsavik.svg" width="44" height="44" alt="itsavik logo" align="left"></a>
+
+SmartTrash is designed and developed by **itsavik** ([itsavik.com](https://itsavik.com)).<br>
+Source: [github.com/avik-root/SmartTrash](https://github.com/avik-root/SmartTrash)
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+<div align="center">
+  <br>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.svg">
+    <img src=".github/assets/logo-light.svg" width="40" height="40" alt="SmartTrash logo">
+  </picture>
+  <br>
+  <sub>Built by <a href="https://itsavik.com">itsavik</a> · <a href="#readme-top">Back to top</a></sub>
+</div>

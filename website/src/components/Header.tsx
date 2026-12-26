@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link, useRouter, type Route } from '../router';
 import { SITE } from '../site';
 import { Icon, Logo } from './Icons';
+import { OsOnly } from '../os';
 import { useSearch } from './Search';
 import { EASE_OUT, Magnetic } from './ui';
 
@@ -22,7 +23,7 @@ export function Header({ route }: { route: Route }) {
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
   const [active, setActive] = useState<string | null>(null);
-  const { open: openSearch, mod } = useSearch();
+  const { open: openSearch } = useSearch();
   const { loc } = useRouter();
 
   useMotionValueEvent(scrollY, 'change', (y) => {
@@ -74,7 +75,7 @@ export function Header({ route }: { route: Route }) {
           </nav>
           <div className="head-actions">
             <button className="search-btn" type="button" onClick={openSearch} aria-label="Search the documentation">
-              <Icon name="search" size={16} /><span>Search docs</span><kbd>{mod} K</kbd>
+              <Icon name="search" size={16} /><span>Search docs</span><kbd><OsOnly os="macos">⌘</OsOnly><OsOnly os={['linux', 'windows']}>Ctrl</OsOnly> K</kbd>
             </button>
             <a className="icon-btn hide-sm" href={SITE.repo} target="_blank" rel="noopener noreferrer" aria-label="SmartTrash on GitHub"><Icon name="github" /></a>
             <Magnetic className="hide-xs"><Link to="/docs/quick-start" className="btn btn-primary btn-sm">Get started<Icon name="arrow" size={15} /></Link></Magnetic>

@@ -1,9 +1,9 @@
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icons';
-import { Code, Magnetic, Segmented, Tween } from '../components/ui';
+import { Code, Magnetic, Tween } from '../components/ui';
 import { Link } from '../router';
-import { OS_LIST, useOs, type OS } from '../os';
+import { OS_LIST, OsOnly, OsSwitch, type OS } from '../os';
 import { SITE } from '../site';
 
 const QUICK: Record<OS, { lang: string; code: string }> = {
@@ -45,7 +45,6 @@ function Rotator() {
 }
 
 export function Hero() {
-  const { os, setOs } = useOs();
   const ref = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const yCopy = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
@@ -83,23 +82,22 @@ export function Hero() {
           <p className="hero-rotate in-3">Safely cleans <Rotator /> and over 120 other kinds of rebuildable junk.</p>
           <p className="hero-sub in-4">
             SmartTrash finds the disk space your tools can rebuild, explains every item and asks before it removes anything.
-            Removal goes to the Trash, so you can always undo it.
+            {' '}<OsOnly os={['macos', 'linux']}>Removal goes to the Trash, so you can always undo it.</OsOnly>
+            <OsOnly os="windows">Removal goes to the Recycle Bin, so you can always restore it.</OsOnly>
           </p>
           <div className="hero-cta in-5">
             <Magnetic><Link to="/docs/quick-start" className="btn btn-primary btn-lg">Get started<Icon name="arrow" size={17} /></Link></Magnetic>
             <Magnetic><a className="btn btn-ghost btn-lg" href={SITE.repo} target="_blank" rel="noopener noreferrer"><Icon name="github" />View on GitHub</a></Magnetic>
           </div>
           <div className="quick in-6">
-            <Segmented label="Operating system" items={OS_LIST} value={os} onChange={setOs} className="seg-sm" />
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div key={os} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }}>
-                <Code code={QUICK[os].code} lang={QUICK[os].lang} bare />
-              </motion.div>
-            </AnimatePresence>
+            <OsSwitch className="seg-sm" />
+            {OS_LIST.map(({ id }) => (
+              <OsOnly key={id} os={id} block><Code code={QUICK[id].code} lang={QUICK[id].lang} bare /></OsOnly>
+            ))}
           </div>
           <ul className="hero-points in-7">
             <li><Icon name="check" size={15} />Asks before every deletion</li>
-            <li><Icon name="check" size={15} />Undo from the Trash</li>
+            <li><Icon name="check" size={15} /><OsOnly os={['macos', 'linux']}>Undo from the Trash</OsOnly><OsOnly os="windows">Restore from the Recycle Bin</OsOnly></li>
             <li><Icon name="check" size={15} />No network, no telemetry</li>
           </ul>
         </motion.div>
@@ -108,7 +106,10 @@ export function Hero() {
           <Tilt><HeroTerminal /></Tilt>
           <motion.div className="float-card fc1" style={{ y: yCard1 }} aria-hidden="true">
             <span className="fc-ic"><Icon name="undo" size={16} /></span>
-            <div><b>Undo any session</b><small><code>smarttrash undo</code></small></div>
+            <div>
+              <OsOnly os={['macos', 'linux']}><b>Undo any session</b><small><code>smarttrash undo</code></small></OsOnly>
+              <OsOnly os="windows"><b>Restore any item</b><small>from the Recycle Bin</small></OsOnly>
+            </div>
           </motion.div>
           <motion.div className="float-card fc2" style={{ y: yCard2 }} aria-hidden="true">
             <div><b>Risk levels</b><small className="chips"><span className="chip safe">safe</span><span className="chip moderate">moderate</span><span className="chip caution">caution</span></small></div>

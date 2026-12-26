@@ -7,4 +7,6 @@ export const SITE = {
   tagline: 'The safety-first disk cleaner for developers',
 } as const;
 
-export const HOME_DESCRIPTION = 'SmartTrash finds regenerable developer junk such as node_modules, build outputs, virtual environments and tool caches, then cleans it only after you confirm. A terminal UI, a local web UI and a CLI for macOS, Linux and Windows. Built by itsavik.';
+export const HOME_TITLE = 'SmartTrash: the safety-first disk cleaner for developers';
+// Kept under 160 characters, so search results show it whole.
+export const HOME_DESCRIPTION = 'Free, open-source disk cleaner for developers. Finds node_modules, build outputs and caches you can rebuild, and removes them only after you confirm.';

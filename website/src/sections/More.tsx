@@ -1,9 +1,9 @@
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll } from 'motion/react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Icon, ItsavikLogo } from '../components/Icons';
-import { Code, Counter, EASE_OUT, Item, Magnetic, Reveal, SectionHead, Segmented, Stagger } from '../components/ui';
+import { Code, Counter, EASE_OUT, Item, Magnetic, Reveal, SectionHead, Stagger } from '../components/ui';
 import { Link } from '../router';
-import { OS_LIST, useOs, type OS } from '../os';
+import { OS_LIST, OsOnly, OsSwitch, type OS } from '../os';
 import { SITE } from '../site';
 
 // ------------------------------------------------------------ marquee
@@ -143,28 +143,26 @@ const INSTALL: Record<OS, { steps: [string, string, string][]; foot: React.React
 };
 
 export function Install() {
-  const { os, setOs } = useOs();
-  const cur = INSTALL[os];
   return (
     <section className="section" id="install">
       <div className="wrap">
         <SectionHead eyebrow="Install" title="Up and running in two minutes."
-          lead="SmartTrash builds from source with Go into a single binary with no runtime dependencies. Pick your system." />
+          lead="SmartTrash builds from source with Go into a single binary with no runtime dependencies. The steps below are for your system; switch to see the others." />
         <Reveal className="card install-card">
-          <div className="install-top"><Segmented label="Operating system" items={OS_LIST} value={os} onChange={setOs} /></div>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={os} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.25, ease: EASE_OUT }}>
+          <div className="install-top"><OsSwitch /></div>
+          {OS_LIST.map(({ id }) => (
+            <OsOnly key={id} os={id} block>
               <ol className="install-steps">
-                {cur.steps.map(([title, lang, code], i) => (
-                  <motion.li key={title} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 * i, duration: 0.4, ease: EASE_OUT }}>
+                {INSTALL[id].steps.map(([title, lang, code], i) => (
+                  <li key={title} style={{ '--i': i } as React.CSSProperties}>
                     <span className="is-n">{i + 1}</span>
                     <div><h4>{title}</h4><Code code={code} lang={lang} /></div>
-                  </motion.li>
+                  </li>
                 ))}
               </ol>
-              <p className="install-foot">{cur.foot}</p>
-            </motion.div>
-          </AnimatePresence>
+              <p className="install-foot">{INSTALL[id].foot}</p>
+            </OsOnly>
+          ))}
         </Reveal>
       </div>
     </section>

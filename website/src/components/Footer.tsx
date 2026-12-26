@@ -25,12 +25,16 @@ export function Footer() {
         </div>
         <div><h4>Product</h4><Link to="/#features">Features</Link><Link to="/#interfaces">Interfaces</Link><Link to="/#safety">Safety model</Link><Link to="/#install">Install</Link></div>
         <div><h4>Docs</h4><Link to="/docs/quick-start">Quick start</Link><Link to="/docs/web-ui">Web UI</Link><Link to="/docs/cli">CLI reference</Link><Link to="/docs/troubleshooting">Troubleshooting</Link></div>
-        <div><h4>Project</h4><a href={SITE.repo} target="_blank" rel="noopener noreferrer">GitHub</a><a href={`${SITE.repo}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT License</a><Link to="/docs/development">Contributing</Link><Link to="/docs/about">About</Link><a href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">{SITE.authorHost}</a></div>
+        <div><h4>Project</h4><a href={SITE.repo} target="_blank" rel="noopener noreferrer">GitHub</a><a href={`${SITE.repo}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT License</a><Link to="/docs/development">Contributing</Link><Link to="/docs/about">About</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><a href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">{SITE.authorHost}</a></div>
       </div>
       <div className="foot-word" aria-hidden="true"><motion.span style={{ y, opacity }}>SmartTrash</motion.span></div>
       <div className="wrap foot-bottom">
         <span>© {YEAR} {SITE.author} · <a href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">{SITE.authorHost}</a>. Released under the MIT License.</span>
-        <span>No tracking, no cookies, no analytics.</span>
+        <nav className="foot-legal" aria-label="Legal">
+          <span>No tracking, no cookies, no analytics.</span>
+          <Link to="/privacy">Privacy Policy</Link>
+          <Link to="/terms">Terms and Conditions</Link>
+        </nav>
       </div>
     </footer>
   );

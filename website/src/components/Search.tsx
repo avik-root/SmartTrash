@@ -10,7 +10,7 @@ import { EASE_OUT } from './ui';
 interface Entry { u: string; t: string; s: string; h: [string, string][]; x: string }
 interface Hit { url: string; title: string; section: string; heading?: string; snippet?: string; score: number }
 
-const Ctx = createContext<{ open: () => void; mod: string }>({ open: () => {}, mod: 'Ctrl' });
+const Ctx = createContext<{ open: () => void }>({ open: () => {} });
 export const useSearch = () => useContext(Ctx);
 
 let indexPromise: Promise<Entry[]> | null = null;
@@ -48,10 +48,8 @@ function Mark({ text, q }: { text: string; q: string }) {
 
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
-  const [mod, setMod] = useState('Ctrl');
   const open = useCallback(() => setOpen(true), []);
   useEffect(() => {
-    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) setMod('⌘');
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setOpen((v) => !v); }
       else if (e.key === '/' && !isTyping(e.target)) { e.preventDefault(); setOpen(true); }
@@ -59,7 +57,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const value = useMemo(() => ({ open, mod }), [open, mod]);
+  const value = useMemo(() => ({ open }), [open]);
   return (
     <Ctx.Provider value={value}>
       {children}

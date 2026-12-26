@@ -87,6 +87,24 @@
     return el;
   }
 
+  // The SmartTrash mark, the same geometry as favicon.svg: a bin of three
+  // layers with the middle one pulled out. Drawn inline so its colors follow
+  // the theme (--logo-a, --logo-b and --logo-ink in app.css).
+  let logoCount = 0;
+  function logoMark(size) {
+    const id = `st-logo-${++logoCount}`;
+    const fill = `url(#${id})`;
+    const layer = { 'stroke-width': '3.2', 'stroke-linejoin': 'round' };
+    return svg('svg', { class: 'st-logo', width: size, height: size, viewBox: '0 0 64 64', 'aria-hidden': 'true', focusable: 'false' },
+      svg('defs', {}, svg('linearGradient', { id, x1: 10, y1: 6, x2: 54, y2: 58, gradientUnits: 'userSpaceOnUse' },
+        svg('stop', { class: 'a' }), svg('stop', { class: 'b', offset: 1 }))),
+      svg('g', { transform: 'translate(0 1.5)' },
+        svg('g', { class: 'lid', fill }, svg('g', { transform: 'rotate(-10 12 20)' },
+          svg('rect', { x: 25, y: 9, width: 14, height: 6.5, rx: 3 }), svg('rect', { x: 10, y: 14.5, width: 44, height: 6, rx: 3 }))),
+        svg('path', { fill, stroke: fill, ...layer, d: 'M15.5 25.5H48.5L47.3 32.2H16.7ZM19.1 47H44.9L43.8 53.8H20.2Z' }),
+        svg('g', { class: 'pull' }, svg('path', { class: 'ink', ...layer, transform: 'translate(6 0)', d: 'M17.3 36.2H46.7L45.5 43H18.5Z' }))));
+  }
+
   const ICONS = {
     folder: 'M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z',
     layers: 'M12 3 2.5 8 12 13l9.5-5z|M2.5 12.5 12 17.5l9.5-5|M2.5 16.5 12 21.5l9.5-5',
@@ -325,7 +343,7 @@
     const p = S.scan?.progress || {};
     mount($('#sidebar'),
       h('div', { class: 'side-brand' },
-        h('img', { src: '/favicon.svg', alt: '', width: 28, height: 28 }),
+        logoMark(28),
         h('div', {}, h('div', { class: 'word', text: 'SmartTrash' }), h('div', { class: 'ver', text: `v${i.version}` })),
         h('button', { class: 'btn icon ghost side-close', 'aria-label': 'Close menu', onclick: closeSidebar }, icon('x'))),
       h('nav', { class: 'side-nav', 'aria-label': 'Sections' },
@@ -414,7 +432,7 @@
   }
   // The developer's logo, the same file as https://itsavik.com/favicon.svg.
   const devLogo = (size) => h('img', { class: 'dev-logo', src: '/itsavik.svg', alt: '', width: size, height: size, draggable: 'false' });
-  const brandMark = () => h('div', { class: 'bare-brand' }, h('img', { src: '/favicon.svg', alt: '', width: 40, height: 40 }), h('span', { text: 'SmartTrash' }));
+  const brandMark = () => h('div', { class: 'bare-brand' }, logoMark(40), h('span', { text: 'SmartTrash' }));
 
   // showGate explains why this tab is not connected and lets the user paste
   // the link from the terminal instead of restarting SmartTrash.

@@ -4,7 +4,7 @@ import { docUrl, normalize, resolve } from './router';
 import { docs, loadDoc } from './docs';
 import { headFor } from './head';
 
-export const routes = ['/', ...docs.map((d) => docUrl(d.slug)), '/404'];
+export const routes = ['/', ...docs.map((d) => docUrl(d.slug)), '/privacy', '/terms', '/404'];
 
 export async function render(url: string) {
   const path = normalize(url);

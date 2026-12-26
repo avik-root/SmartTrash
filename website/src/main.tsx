@@ -6,6 +6,7 @@ import { loadDoc } from './docs';
 import './styles/base.css';
 import './styles/home.css';
 import './styles/docs.css';
+import './styles/legal.css';
 
 document.documentElement.classList.replace('no-js', 'js');
 

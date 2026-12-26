@@ -7,7 +7,7 @@
 | Language     | Go (single static binary, no CGO)                         |
 | Platforms    | macOS, Linux, Windows (amd64 + arm64)                     |
 | License      | MIT                                                       |
-| Status       | v1.3: implemented (see §0, Revision 1.1, rows R11–R17)    |
+| Status       | v1.4: implemented (see §0, Revision 1.1, rows R11–R19)    |
 | Last updated | 2026-12-26                                                |
 
 ---
@@ -35,6 +35,8 @@ These decisions override anything below that contradicts them.
 | R15 | **Three checks for caution items.** Before a caution item is removed: (1) the account password, (2) the item's exact name, (3) a short arithmetic question. In the web UI the server enforces all three with a single-use, 5-minute challenge per item, even with `--no-login`. The terminal UI runs the same checks, allows three attempts per check and then skips the item; where passwords cannot be verified it asks for the name and the math check. | FR-WEB-10, §7.9 |
 | R16 | **Advanced web UI.** Sidebar layout, command palette (`⌘K`/`Ctrl K`), keyboard shortcuts, light/dark/system theme, an overview of free space per drive, a live scan view, a zoomable treemap with breakdowns by ecosystem, age and risk, CSV/JSON export and a history chart. | FR-WEB-01, FR-WEB-07, FR-WEB-11 |
 | R17 | **Developer credit and website.** SmartTrash is built by **itsavik** ([itsavik.com](https://itsavik.com)); the credit appears in `smarttrash version` and `--help`, the TUI dashboard and help, and the web UI sidebar, sign-in screen and About panel. The product website and documentation live in `website/` (React, Vite and Motion, prerendered to static HTML, deployable to Vercel). | §7.16, FR-WEB-12 |
+| R18 | **Brand mark.** The logo is a bin of three layers with the middle one pulled out (SmartTrash takes out only the layer that is safe to remove). It is a transparent SVG whose colours follow the light or dark theme: the favicon uses a `prefers-color-scheme` query, and the web UI draws it inline with theme tokens. The website, the web UI, the README art and the app icons share one geometry. | FR-WEB-07, §7.16 |
+| R19 | **Website: OS-aware, legal pages, SEO.** The site detects the visitor's OS (macOS, Linux or Windows) before the first paint and shows matching install commands, keyboard hints and wording (Recycle Bin on Windows); a choice made with the OS switcher is remembered in local storage. It has a Privacy Policy (`/privacy`) and Terms and Conditions (`/terms`) that match the software's behaviour (no network access, local-only data). Every page has its own title, description, canonical URL, Open Graph and Twitter tags and JSON-LD, and the build writes `sitemap.xml`, `robots.txt` and a web manifest. | §7.16 |
 
 ---
 

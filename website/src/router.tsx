@@ -1,11 +1,11 @@
-// A small client router: the site has four kinds of page, so the History API
+// A small client router: the site has a few kinds of page, so the History API
 // and a context are all it needs. Pages are prerendered, so every URL also
 // works without JavaScript.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type AnchorHTMLAttributes, type ReactNode } from 'react';
 import { docs } from 'virtual:docs-meta';
 
 export interface Loc { path: string; hash: string }
-export type Route = { kind: 'home' } | { kind: 'doc'; slug: string } | { kind: 'notfound' };
+export type Route = { kind: 'home' } | { kind: 'doc'; slug: string } | { kind: 'legal'; page: 'privacy' | 'terms' } | { kind: 'notfound' };
 
 export function normalize(pathname: string): string {
   let p = pathname.replace(/\/index\.html$/, '/').replace(/\.html$/, '');
@@ -17,6 +17,7 @@ const slugs = new Set(docs.map((d) => d.slug));
 export function resolve(path: string): Route {
   if (path === '/') return { kind: 'home' };
   if (path === '/docs') return { kind: 'doc', slug: 'index' };
+  if (path === '/privacy' || path === '/terms') return { kind: 'legal', page: path.slice(1) as 'privacy' | 'terms' };
   const m = path.match(/^\/docs\/([a-z0-9-]+)$/);
   if (m && m[1] !== 'index' && slugs.has(m[1])) return { kind: 'doc', slug: m[1] };
   return { kind: 'notfound' };

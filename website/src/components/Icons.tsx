@@ -1,5 +1,5 @@
 // Line icons drawn on a 24px grid. No emoji anywhere on the site.
-import type { SVGProps } from 'react';
+import { useId, type SVGProps } from 'react';
 
 const P: Record<string, string> = {
   arrow: 'M5 12h14|m13 6 6 6-6 6',
@@ -67,9 +67,32 @@ export function Icon({ name, size = 18, className = '', strokeWidth = 1.8, ...re
   );
 }
 
-/** The SmartTrash mark, the same one the app uses. */
-export function Logo({ size = 30 }: { size?: number }) {
-  return <img src="/favicon.svg" width={size} height={size} alt="" className="logo-mark" />;
+// The SmartTrash mark: a bin of three layers with the middle one pulled out,
+// because SmartTrash takes out only the layer that is safe to remove. The same
+// geometry as public/favicon.svg, colored for dark surfaces.
+const MARK_S1 = 'M15.5 25.5H48.5L47.3 32.2H16.7Z';
+const MARK_S2 = 'M17.3 36.2H46.7L45.5 43H18.5Z';
+const MARK_S3 = 'M19.1 47H44.9L43.8 53.8H20.2Z';
+
+export function Logo({ size = 30, className = '' }: { size?: number; className?: string }) {
+  const g = `lm${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const fill = `url(#${g})`;
+  return (
+    <svg className={`logo-mark ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={g} x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#c9c1ff" /><stop offset="1" stopColor="#86d0f4" />
+        </linearGradient>
+      </defs>
+      <g transform="translate(0 1.5)">
+        <g className="lm-lid" fill={fill}>
+          <g transform="rotate(-10 12 20)"><rect x="25" y="9" width="14" height="6.5" rx="3" /><rect x="10" y="14.5" width="44" height="6" rx="3" /></g>
+        </g>
+        <path fill={fill} stroke={fill} strokeWidth="3.2" strokeLinejoin="round" d={MARK_S1 + MARK_S3} />
+        <g className="lm-pull"><path fill="#fff" stroke="#fff" strokeWidth="3.2" strokeLinejoin="round" transform="translate(6 0)" d={MARK_S2} /></g>
+      </g>
+    </svg>
+  );
 }
 
 /** The developer's logo, drawn exactly as https://itsavik.com/favicon.svg: a Geist Mono "/" on a dark tile. */
