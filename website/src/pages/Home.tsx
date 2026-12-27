@@ -7,6 +7,7 @@ import { Interfaces } from '../sections/Interfaces';
 import { Safety } from '../sections/Safety';
 import { ThreeChecks } from '../sections/ThreeChecks';
 import { Compare, Cta, Developer, Faq, Install, Marquee, Stats } from '../sections/More';
+import { Download } from '../sections/Download';
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? () => {} : useLayoutEffect;
 
@@ -23,6 +24,7 @@ export default function Home() {
       <Safety />
       <ThreeChecks />
       <Compare />
+      <Download />
       <Install />
       <Faq />
       <Developer />

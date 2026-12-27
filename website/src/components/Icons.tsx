@@ -31,6 +31,8 @@ const P: Record<string, string> = {
   eye: 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z|M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
   alert: 'M12 4 2.5 20h19z|M12 10v4|M12 17h.01',
   external: 'M14 4h6v6|M20 4l-9 9|M18 14v6H4V6h6',
+  download: 'M12 4v11|m7 10.5 5 4.5 5-4.5|M5 20h14',
+  package: 'm12 3 8 4.5v9L12 21l-8-4.5v-9z|m4 7.5 8 4.5 8-4.5|M12 12v9',
   chevron: 'm6 9 6 6 6-6',
   chevronRight: 'm9 6 6 6-6 6',
   book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z|M4 19V5|M8 7h7',

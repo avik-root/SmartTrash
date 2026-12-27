@@ -11,7 +11,7 @@ const NAV = [
   { to: '/#features', label: 'Features', id: 'features' },
   { to: '/#how', label: 'How it works', id: 'how' },
   { to: '/#safety', label: 'Safety', id: 'safety' },
-  { to: '/#install', label: 'Install', id: 'install' },
+  { to: '/#download', label: 'Download', id: 'download' },
   { to: '/docs', label: 'Docs', id: 'docs' },
 ];
 

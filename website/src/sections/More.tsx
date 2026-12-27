@@ -146,8 +146,8 @@ export function Install() {
   return (
     <section className="section" id="install">
       <div className="wrap">
-        <SectionHead eyebrow="Install" title="Up and running in two minutes."
-          lead="SmartTrash builds from source with Go into a single binary with no runtime dependencies. The steps below are for your system; switch to see the others." />
+        <SectionHead eyebrow="Build from source" title="Or build it yourself."
+          lead="SmartTrash builds with Go into the same single binary as the release downloads. The steps below are for your system; switch to see the others." />
         <Reveal className="card install-card">
           <div className="install-top"><OsSwitch /></div>
           {OS_LIST.map(({ id }) => (
@@ -247,10 +247,10 @@ export function Cta() {
       <Reveal className="cta-box">
         <div className="cta-bg" aria-hidden="true" data-anim=""><i /><i /></div>
         <h2>Take your disk back,<br /><span className="grad-text">safely.</span></h2>
-        <p>Install SmartTrash, run a scan and see how much space your tools are holding on to. Nothing is removed until you say so.</p>
+        <p>Download SmartTrash, run a scan and see how much space your tools are holding on to. Nothing is removed until you say so.</p>
         <div className="hero-cta">
-          <Magnetic><Link to="/docs/quick-start" className="btn btn-primary btn-lg">Read the quick start<Icon name="arrow" size={17} /></Link></Magnetic>
-          <Magnetic><Link to="/docs" className="btn btn-ghost btn-lg"><Icon name="book" size={17} />Browse the docs</Link></Magnetic>
+          <Magnetic><Link to="/#download" className="btn btn-primary btn-lg"><Icon name="download" size={17} />Download SmartTrash</Link></Magnetic>
+          <Magnetic><Link to="/docs/quick-start" className="btn btn-ghost btn-lg"><Icon name="book" size={17} />Read the quick start</Link></Magnetic>
         </div>
       </Reveal>
     </section>

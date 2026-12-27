@@ -23,7 +23,7 @@ export function Footer() {
             <Icon name="external" size={14} />
           </a>
         </div>
-        <div><h4>Product</h4><Link to="/#features">Features</Link><Link to="/#interfaces">Interfaces</Link><Link to="/#safety">Safety model</Link><Link to="/#install">Install</Link></div>
+        <div><h4>Product</h4><Link to="/#features">Features</Link><Link to="/#interfaces">Interfaces</Link><Link to="/#safety">Safety model</Link><Link to="/#download">Download</Link><Link to="/#install">Build from source</Link></div>
         <div><h4>Docs</h4><Link to="/docs/quick-start">Quick start</Link><Link to="/docs/web-ui">Web UI</Link><Link to="/docs/cli">CLI reference</Link><Link to="/docs/troubleshooting">Troubleshooting</Link></div>
         <div><h4>Project</h4><a href={SITE.repo} target="_blank" rel="noopener noreferrer">GitHub</a><a href={`${SITE.repo}/blob/main/LICENSE`} target="_blank" rel="noopener noreferrer">MIT License</a><Link to="/docs/development">Contributing</Link><Link to="/docs/about">About</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><a href={SITE.authorUrl} target="_blank" rel="noopener noreferrer">{SITE.authorHost}</a></div>
       </div>

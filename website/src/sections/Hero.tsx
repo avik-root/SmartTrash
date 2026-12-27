@@ -86,7 +86,7 @@ export function Hero() {
             <OsOnly os="windows">Removal goes to the Recycle Bin, so you can always restore it.</OsOnly>
           </p>
           <div className="hero-cta in-5">
-            <Magnetic><Link to="/docs/quick-start" className="btn btn-primary btn-lg">Get started<Icon name="arrow" size={17} /></Link></Magnetic>
+            <Magnetic><Link to="/#download" className="btn btn-primary btn-lg"><Icon name="download" size={17} />Download</Link></Magnetic>
             <Magnetic><a className="btn btn-ghost btn-lg" href={SITE.repo} target="_blank" rel="noopener noreferrer"><Icon name="github" />View on GitHub</a></Magnetic>
           </div>
           <div className="quick in-6">
