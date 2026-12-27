@@ -46,6 +46,7 @@ function Rotator() {
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
+  const spot = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] });
   const yCopy = useTransform(scrollYProgress, [0, 1], ['0%', '18%']);
   const fade = useTransform(scrollYProgress, [0, 0.8], [1, 0]);
@@ -56,16 +57,19 @@ export function Hero() {
   return (
     <section className="hero" ref={ref}
       onPointerMove={(e) => {
+        // The light is set on its own layer, whose --hx and --hy do not inherit,
+        // so a pointer move restyles that one element.
         const el = ref.current;
-        if (!el || e.pointerType !== 'mouse') return;
+        const s = spot.current;
+        if (!el || !s || e.pointerType !== 'mouse') return;
         const r = el.getBoundingClientRect();
-        el.style.setProperty('--hx', `${e.clientX - r.left}px`);
-        el.style.setProperty('--hy', `${e.clientY - r.top}px`);
+        s.style.setProperty('--hx', `${e.clientX - r.left}px`);
+        s.style.setProperty('--hy', `${e.clientY - r.top}px`);
       }}>
       <div className="hero-bg" aria-hidden="true" data-anim="">
         <div className="halo" />
         <div className="grid-bg" />
-        <div className="hero-spot" />
+        <div className="hero-spot" ref={spot} />
         <div className="noise" />
       </div>
 
@@ -162,15 +166,20 @@ const ROWS: Row[] = [
 const CMD = 'smarttrash';
 
 type Phase = 'type' | 'boot' | 'scan' | 'results' | 'confirm' | 'moved';
-interface TState { typed: number; phase: Phase; progress: number; shown: number; cursor: number; nm: boolean; answer: boolean }
-const START: TState = { typed: 0, phase: 'type', progress: 0, shown: 0, cursor: -1, nm: false, answer: false };
-const FINAL: TState = { typed: CMD.length, phase: 'results', progress: 1, shown: ROWS.length, cursor: -1, nm: false, answer: false };
+interface TState { typed: number; phase: Phase; shown: number; cursor: number; nm: boolean; answer: boolean }
+const START: TState = { typed: 0, phase: 'type', shown: 0, cursor: -1, nm: false, answer: false };
+const FINAL: TState = { typed: CMD.length, phase: 'results', shown: ROWS.length, cursor: -1, nm: false, answer: false };
 
 function HeroTerminal() {
   const [s, setS] = useState<TState>(START);
   const ref = useRef<HTMLDivElement>(null);
   const visible = useRef(true);
   const reduce = useReducedMotion();
+  // The scan's bar and counters change on every frame, so they are written to the
+  // DOM directly rather than re-rendering the terminal 60 times a second.
+  const bar = useRef<HTMLElement>(null);
+  const files = useRef<HTMLSpanElement>(null);
+  const gb = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -183,14 +192,17 @@ function HeroTerminal() {
   useEffect(() => {
     if (reduce) { setS(FINAL); return; }
     let dead = false;
+    // Waits `ms` of time on screen: one timer per step while the terminal is
+    // visible, and a slow check while it is scrolled away or the tab is hidden.
     const wait = (ms: number) => new Promise<void>((res) => {
       let left = ms;
-      const tick = () => {
+      const step = () => {
         if (dead) return;
-        if (visible.current && !document.hidden) left -= 50;
-        if (left <= 0) res(); else setTimeout(tick, 50);
+        if (!visible.current || document.hidden) { setTimeout(step, 400); return; }
+        const chunk = Math.min(left, 400);
+        setTimeout(() => { if (dead) return; left -= chunk; if (left <= 0) res(); else step(); }, chunk);
       };
-      setTimeout(tick, 50);
+      step();
     });
     const set = (p: Partial<TState>) => { if (!dead) setS((v) => ({ ...v, ...p })); };
     (async () => {
@@ -202,7 +214,12 @@ function HeroTerminal() {
         await wait(350); set({ phase: 'boot' });
         await wait(550); set({ phase: 'scan' });
         await new Promise<void>((res) => {
-          const c = animate(0, 1, { duration: 1.9, ease: [0.4, 0, 0.2, 1], onUpdate: (p) => set({ progress: p }), onComplete: res });
+          const progress = (p: number) => {
+            if (bar.current) bar.current.style.transform = `scaleX(${p})`;
+            if (files.current) files.current.textContent = `${Math.round(p * 12480).toLocaleString('en-US')} files · `;
+            if (gb.current) gb.current.textContent = `${(p * 31.2).toFixed(1)} GB`;
+          };
+          const c = animate(0, 1, { duration: 1.9, ease: [0.4, 0, 0.2, 1], onUpdate: progress, onComplete: res });
           const stop = setInterval(() => { if (dead) { c.stop(); clearInterval(stop); res(); } }, 200);
           void c.then(() => clearInterval(stop));
         });
@@ -222,8 +239,6 @@ function HeroTerminal() {
 
   const selCount = 41 + (s.nm ? 1 : 0);
   const selGb = 22.9 + (s.nm ? 1.9 : 0);
-  const scanned = Math.round(s.progress * 12480);
-  const found = s.progress * 31.2;
   const pastScan = s.phase === 'results' || s.phase === 'confirm' || s.phase === 'moved';
 
   return (
@@ -239,8 +254,8 @@ function HeroTerminal() {
         {s.phase === 'scan' && (
           <div className="ln scanline">
             <span className="spin" /> Scanning <span className="t-b">~/code</span>
-            <span className="bar"><i style={{ width: `${s.progress * 100}%` }} /></span>
-            <span className="t-dim">{scanned.toLocaleString('en-US')} files · </span><span className="t-b">{found.toFixed(1)} GB</span>
+            <span className="bar"><i ref={bar} style={{ transform: 'scaleX(0)' }} /></span>
+            <span className="t-dim" ref={files}>0 files · </span><span className="t-b" ref={gb}>0.0 GB</span>
           </div>
         )}
         {pastScan && (

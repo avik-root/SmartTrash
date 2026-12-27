@@ -3,6 +3,7 @@ import { useRef } from 'react';
 import { Link } from '../router';
 import { SITE } from '../site';
 import { Icon, ItsavikLogo, Logo } from './Icons';
+import { ThemeSwitch } from './Theme';
 
 const YEAR = new Date().getFullYear();
 
@@ -35,6 +36,7 @@ export function Footer() {
           <Link to="/privacy">Privacy Policy</Link>
           <Link to="/terms">Terms and Conditions</Link>
         </nav>
+        <ThemeSwitch />
       </div>
     </footer>
   );

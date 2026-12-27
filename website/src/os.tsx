@@ -1,7 +1,7 @@
 // The reader's operating system, shared by every OS switcher on the site, so
 // choosing Linux once shows Linux commands everywhere.
 //
-// /os.js (public/os.js) runs before the page paints and sets <html data-os>,
+// /boot.js (public/boot.js) runs before the page paints and sets <html data-os>,
 // from a saved choice or from the browser. The stylesheet shows the matching
 // variant of every OS-specific block, so a Windows visitor sees Windows
 // commands from the first frame. React state mirrors that attribute: the
@@ -16,7 +16,7 @@ export const OS_LIST: { id: OS; label: string }[] = [
 const KEY = 'smarttrash-os';
 const isOs = (v: unknown): v is OS => v === 'macos' || v === 'linux' || v === 'windows';
 
-/** The same rules as public/os.js, for the rare case it did not run. */
+/** The same rules as public/boot.js, for the rare case it did not run. */
 function detect(): OS {
   const set = document.documentElement.dataset.os;
   if (isOs(set)) return set;

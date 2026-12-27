@@ -5,6 +5,7 @@ import { SITE } from '../site';
 import { Icon, Logo } from './Icons';
 import { OsOnly } from '../os';
 import { useSearch } from './Search';
+import { ThemeToggle } from './Theme';
 import { EASE_OUT, Magnetic } from './ui';
 
 const NAV = [
@@ -26,11 +27,14 @@ export function Header({ route }: { route: Route }) {
   const { open: openSearch } = useSearch();
   const { loc } = useRouter();
 
+  // Motion reads the scroll position once per frame; reading window.scrollY in a
+  // scroll listener would force a style and layout pass in the middle of a frame.
   useMotionValueEvent(scrollY, 'change', (y) => {
     const prev = scrollY.getPrevious() ?? 0;
     setScrolled(y > 8);
     setHidden(!open && y > 320 && y > prev + 2);
     if (y < prev - 2) setHidden(false);
+    if (route.kind === 'home' && y < 300) setActive(null);
   });
 
   useEffect(() => { setOpen(false); }, [loc.path, loc.hash]);
@@ -51,9 +55,7 @@ export function Header({ route }: { route: Route }) {
       for (const e of entries) if (e.isIntersecting) setActive(e.target.id);
     }, { rootMargin: '-45% 0px -50% 0px' });
     els.forEach((el) => io.observe(el));
-    const onTop = () => { if (window.scrollY < 300) setActive(null); };
-    window.addEventListener('scroll', onTop, { passive: true });
-    return () => { io.disconnect(); window.removeEventListener('scroll', onTop); };
+    return () => io.disconnect();
   }, [route.kind]);
 
   return (
@@ -77,6 +79,7 @@ export function Header({ route }: { route: Route }) {
             <button className="search-btn" type="button" onClick={openSearch} aria-label="Search the documentation">
               <Icon name="search" size={16} /><span>Search docs</span><kbd><OsOnly os="macos">⌘</OsOnly><OsOnly os={['linux', 'windows']}>Ctrl</OsOnly> K</kbd>
             </button>
+            <ThemeToggle />
             <a className="icon-btn hide-sm" href={SITE.repo} target="_blank" rel="noopener noreferrer" aria-label="SmartTrash on GitHub"><Icon name="github" /></a>
             <Magnetic className="hide-xs"><Link to="/docs/quick-start" className="btn btn-primary btn-sm">Get started<Icon name="arrow" size={15} /></Link></Magnetic>
             <button className="icon-btn menu-btn" type="button" aria-expanded={open} aria-controls="mobile-nav"

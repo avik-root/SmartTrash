@@ -34,12 +34,12 @@ function Shell() {
     }
   }, [loc.path]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Pause CSS loops that are off screen.
+  // Pause CSS loops that are off screen: every section, plus anything marked data-anim.
   useEffect(() => {
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) e.target.toggleAttribute('data-paused', !e.isIntersecting);
     }, { rootMargin: '120px' });
-    const scan = () => document.querySelectorAll('[data-anim]').forEach((el) => io.observe(el));
+    const scan = () => document.querySelectorAll('[data-anim], main section').forEach((el) => io.observe(el));
     scan();
     const t = setTimeout(scan, 450); // after the page transition
     return () => { io.disconnect(); clearTimeout(t); };

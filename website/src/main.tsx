@@ -7,6 +7,7 @@ import './styles/base.css';
 import './styles/home.css';
 import './styles/docs.css';
 import './styles/legal.css';
+import './styles/light.css';
 
 document.documentElement.classList.replace('no-js', 'js');
 

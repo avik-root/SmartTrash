@@ -78,7 +78,7 @@ export function Spotlight({ children, className = '', as = 'div', style }: { chi
     <Tag ref={ref} className={`spot ${className}`} style={style}
       onPointerMove={(e) => {
         const el = ref.current;
-        if (!el) return;
+        if (!el || e.pointerType !== 'mouse') return;
         const r = el.getBoundingClientRect();
         el.style.setProperty('--mx', `${e.clientX - r.left}px`);
         el.style.setProperty('--my', `${e.clientY - r.top}px`);

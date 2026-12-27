@@ -48,6 +48,9 @@ const P: Record<string, string> = {
   mouse: 'M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6z|M12 7v3',
   calc: 'M6 3h12v18H6z|M9 7h6|M9 12h.01|M12 12h.01|M15 12h.01|M9 16h.01|M12 16h.01|M15 16h.01',
   type: 'M5 6V4h14v2|M12 4v16|M9 20h6',
+  sun: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z|M12 2.5v1.8|M12 19.7v1.8|m5.3 5.3 1.3 1.3|m17.4 17.4 1.3 1.3|M2.5 12h1.8|M19.7 12h1.8|m5.3 18.7 1.3-1.3|m17.4 6.6 1.3-1.3',
+  moon: 'M20 14.2A8.2 8.2 0 1 1 9.8 4a6.6 6.6 0 0 0 10.2 10.2z',
+  monitor: 'M3.5 4.5h17v11.5h-17z|M8.5 20h7|M12 16v4',
   key: 'M14.5 4a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z|M10.6 13.4 3 21|M6 18l2 2|M8.5 15.5l2 2',
 };
 
@@ -71,7 +74,8 @@ export function Icon({ name, size = 18, className = '', strokeWidth = 1.8, ...re
 
 // The SmartTrash mark: a bin of three layers with the middle one pulled out,
 // because SmartTrash takes out only the layer that is safe to remove. The same
-// geometry as public/favicon.svg, colored for dark surfaces.
+// geometry as public/favicon.svg. Its colors come from --logo-a, --logo-b and
+// --logo-ink, so it follows the theme; the attributes are the dark fallback.
 const MARK_S1 = 'M15.5 25.5H48.5L47.3 32.2H16.7Z';
 const MARK_S2 = 'M17.3 36.2H46.7L45.5 43H18.5Z';
 const MARK_S3 = 'M19.1 47H44.9L43.8 53.8H20.2Z';
@@ -83,7 +87,7 @@ export function Logo({ size = 30, className = '' }: { size?: number; className?:
     <svg className={`logo-mark ${className}`} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={g} x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#c9c1ff" /><stop offset="1" stopColor="#86d0f4" />
+          <stop className="lm-a" stopColor="#c9c1ff" /><stop className="lm-b" offset="1" stopColor="#86d0f4" />
         </linearGradient>
       </defs>
       <g transform="translate(0 1.5)">
@@ -91,7 +95,7 @@ export function Logo({ size = 30, className = '' }: { size?: number; className?:
           <g transform="rotate(-10 12 20)"><rect x="25" y="9" width="14" height="6.5" rx="3" /><rect x="10" y="14.5" width="44" height="6" rx="3" /></g>
         </g>
         <path fill={fill} stroke={fill} strokeWidth="3.2" strokeLinejoin="round" d={MARK_S1 + MARK_S3} />
-        <g className="lm-pull"><path fill="#fff" stroke="#fff" strokeWidth="3.2" strokeLinejoin="round" transform="translate(6 0)" d={MARK_S2} /></g>
+        <g className="lm-pull"><path className="lm-ink" fill="#fff" stroke="#fff" strokeWidth="3.2" strokeLinejoin="round" transform="translate(6 0)" d={MARK_S2} /></g>
       </g>
     </svg>
   );

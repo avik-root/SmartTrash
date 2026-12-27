@@ -827,7 +827,8 @@ The product requirements and design rationale are in [PRD.md](PRD.md).
 
 `website/` holds the product site and documentation. It is a React app built with Vite and animated with Motion, and every page is prerendered to static HTML, so it loads fast, can be indexed and stays readable without JavaScript. Its design system follows [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (developer-tool and open-source landing styles), finished in a liquid glass style with a restrained palette. It needs Node.js 20.19 or later.
 
-- **Shows the visitor's OS.** A tiny script (`public/os.js`) detects macOS, Linux or Windows before the first paint, so install commands, keyboard hints and wording match the visitor's system from the first frame. A choice made with the OS switcher is remembered.
+- **Light and dark themes.** The site follows the visitor's system setting. The toggle in the header switches between light and dark, and the footer offers System, Light and Dark. The choice is remembered. Terminals and code blocks stay dark in both themes.
+- **Shows the visitor's OS.** A tiny script (`public/boot.js`) runs before the first paint. It applies the theme and detects macOS, Linux or Windows, so the first frame already has the right colours and the install commands, keyboard hints and wording for the visitor's system. A choice made with the OS switcher is remembered.
 - **SEO.** Each page has its own title, description, canonical URL, Open Graph and Twitter tags and JSON-LD (`SoftwareApplication`, `TechArticle`, `BreadcrumbList`). The build also writes `sitemap.xml` and `robots.txt`, and preloads the fonts.
 - **Legal pages.** The Privacy Policy and the Terms and Conditions are at `/privacy` and `/terms`. Their text lives in `website/src/legal.tsx`.
 
