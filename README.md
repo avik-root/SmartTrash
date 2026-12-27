@@ -12,6 +12,7 @@
 
 <br>
 
+[![Release](https://img.shields.io/github/v/release/avik-root/SmartTrash?style=for-the-badge&label=Release&labelColor=0b0c10&color=a9b1ff)](https://github.com/avik-root/SmartTrash/releases/latest)
 [![Go version](https://img.shields.io/github/go-mod/go-version/avik-root/SmartTrash?style=for-the-badge&logo=go&logoColor=white&label=Go&labelColor=0b0c10&color=a9b1ff)](go.mod)
 [![Platforms](https://img.shields.io/badge/macOS%20%C2%B7%20Linux%20%C2%B7%20Windows-supported-8ccff2?style=for-the-badge&labelColor=0b0c10)](#platform-guides)
 [![License](https://img.shields.io/github/license/avik-root/SmartTrash?style=for-the-badge&labelColor=0b0c10&color=7fdcb9)](LICENSE)
@@ -101,10 +102,26 @@ flowchart LR
 
 ## Quick start
 
+**Download a prebuilt binary.** Every [release](https://github.com/avik-root/SmartTrash/releases/latest) has archives for macOS, Linux and Windows on amd64 and arm64, with a `checksums.txt` file. On macOS and Linux:
+
+```sh
+VERSION=$(curl -fsSL https://api.github.com/repos/avik-root/SmartTrash/releases/latest | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')
+OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+ARCH=$(uname -m); case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; esac
+curl -fL "https://github.com/avik-root/SmartTrash/releases/download/v${VERSION}/smarttrash_${VERSION}_${OS}_${ARCH}.tar.gz" | tar -xzf - smarttrash
+mkdir -p ~/.local/bin && mv smarttrash ~/.local/bin/
+```
+
+The release notes have the Windows steps. **Or build from source** with Go 1.27.4 or later:
+
 ```sh
 git clone https://github.com/avik-root/SmartTrash.git && cd SmartTrash
 go build -o ~/.local/bin/smarttrash ./cmd/smarttrash    # Windows: see the Windows guide
+```
 
+Then run it:
+
+```sh
 smarttrash                  # terminal UI; the setup wizard runs on first launch
 smarttrash web              # local web UI in your browser
 smarttrash scan ~/code      # report only; deletes nothing
@@ -127,7 +144,7 @@ smarttrash scan ~/code      # report only; deletes nothing
   <a href="#windows-guide"><img alt="Windows guide" src="https://img.shields.io/badge/Windows-guide-7fdcb9?style=for-the-badge&labelColor=0b0c10"></a>
 </p>
 
-Each guide covers installing Go, building and installing SmartTrash, using it on that OS, and updating or uninstalling it. SmartTrash is built from source with the Go toolchain, and the binary has no runtime dependencies.
+Each guide covers installing Go, building and installing SmartTrash, using it on that OS, and updating or uninstalling it. If you would rather not install Go, download a prebuilt binary from [Releases](https://github.com/avik-root/SmartTrash/releases/latest) and skip to step 2's `PATH` setup. Either way, the binary has no runtime dependencies.
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
@@ -755,18 +772,18 @@ GOOS=windows go vet ./... && GOOS=linux go vet ./...   # cross-platform checks
 gofmt -l .
 ```
 
-Release builds set the version string and cross-compile with no extra toolchain:
+### Releasing
+
+Releases are built by [GoReleaser](https://goreleaser.com) from `.goreleaser.yaml`. Pushing a version tag runs `.github/workflows/release.yml`: the tests run on macOS, Linux and Windows, then six static binaries (darwin, linux and windows on amd64 and arm64) are archived, checksummed and published as a GitHub release with notes grouped from the commit messages.
 
 ```sh
-go build -ldflags "-X github.com/avik-root/SmartTrash/internal/app.Version=1.0.0" -o smarttrash ./cmd/smarttrash
+git tag -a v1.0.1 -m "SmartTrash v1.0.1"
+git push origin v1.0.1                     # a suffix such as v1.1.0-rc.1 publishes a pre-release
 
-for os in darwin linux windows; do for arch in amd64 arm64; do
-  ext=""; [ "$os" = windows ] && ext=".exe"
-  GOOS=$os GOARCH=$arch CGO_ENABLED=0 go build -o "dist/smarttrash-$os-$arch$ext" ./cmd/smarttrash
-done; done
+goreleaser release --snapshot --clean      # dry run into dist/, publishes nothing
 ```
 
-The binary does not update itself, so rebuild after pulling changes.
+The tag sets the version string through `-X github.com/avik-root/SmartTrash/internal/app.Version`. A plain `go build` reports `1.0.0-dev`. The binary does not update itself, so download the new release or rebuild after pulling changes.
 
 <details>
 <summary><b>Conventions</b></summary>

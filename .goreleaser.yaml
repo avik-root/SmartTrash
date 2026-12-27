@@ -1,0 +1,153 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+#
+# Release builds for SmartTrash. GitHub Actions runs this when a v* tag is
+# pushed (.github/workflows/release.yml). To try it locally without
+# publishing anything:
+#
+#   goreleaser release --snapshot --clean
+version: 2
+
+project_name: smarttrash
+
+before:
+  hooks:
+    - go mod verify
+
+builds:
+  - id: smarttrash
+    main: ./cmd/smarttrash
+    binary: smarttrash
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/avik-root/SmartTrash/internal/app.Version={{ .Version }}
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    # Reproducible: same commit, same bytes.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: smarttrash
+    ids: [smarttrash]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: github
+  sort: asc
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))??!?:.+$'
+      order: 0
+    - title: Fixes
+      regexp: '^.*?fix(\(.+\))??!?:.+$'
+      order: 1
+    - title: Performance
+      regexp: '^.*?perf(\(.+\))??!?:.+$'
+      order: 2
+    - title: Documentation
+      regexp: '^.*?docs(\(.+\))??!?:.+$'
+      order: 3
+    - title: Other changes
+      order: 999
+  filters:
+    exclude:
+      - '^test(\(.+\))?:'
+      - '^ci(\(.+\))?:'
+      - '^chore(\(.+\))?:'
+      - Merge pull request
+      - Merge branch
+
+release:
+  github:
+    owner: avik-root
+    name: SmartTrash
+  name_template: "SmartTrash {{ .Tag }}"
+  prerelease: auto
+  mode: replace
+  header: |
+    A safety-first disk cleaner for developer machines: a terminal UI, a local web UI and a scriptable CLI in one binary for macOS, Linux and Windows. Nothing is removed until you confirm it, and removed items go to the system Trash or Recycle Bin by default.
+
+    ## Downloads
+
+    | Platform | CPU | File |
+    |---|---|---|
+    | macOS | Apple silicon | `smarttrash_{{ .Version }}_darwin_arm64.tar.gz` |
+    | macOS | Intel | `smarttrash_{{ .Version }}_darwin_amd64.tar.gz` |
+    | Linux | x86-64 | `smarttrash_{{ .Version }}_linux_amd64.tar.gz` |
+    | Linux | ARM64 | `smarttrash_{{ .Version }}_linux_arm64.tar.gz` |
+    | Windows | x86-64 | `smarttrash_{{ .Version }}_windows_amd64.zip` |
+    | Windows | ARM64 | `smarttrash_{{ .Version }}_windows_arm64.zip` |
+
+    Each archive holds the `smarttrash` binary, `README.md` and `LICENSE`. The binary is static (no CGO) and has no runtime dependencies.
+
+    ## Install
+
+    **macOS and Linux**
+
+    ```sh
+    VERSION={{ .Version }}
+    OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+    ARCH=$(uname -m); case "$ARCH" in x86_64) ARCH=amd64 ;; aarch64) ARCH=arm64 ;; esac
+    curl -fLO "https://github.com/avik-root/SmartTrash/releases/download/v${VERSION}/smarttrash_${VERSION}_${OS}_${ARCH}.tar.gz"
+    tar -xzf "smarttrash_${VERSION}_${OS}_${ARCH}.tar.gz" smarttrash
+    mkdir -p ~/.local/bin && mv smarttrash ~/.local/bin/
+    smarttrash version
+    ```
+
+    If `smarttrash` is not found, add `~/.local/bin` to `PATH` as shown in the README's macOS or Linux guide. On macOS, a binary downloaded with a browser is quarantined; clear the flag with `xattr -d com.apple.quarantine ~/.local/bin/smarttrash`. Files fetched with `curl` are not quarantined.
+
+    **Windows (PowerShell)**
+
+    ```powershell
+    $v = "{{ .Version }}"
+    $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
+    $bin = "$env:LOCALAPPDATA\Programs\smarttrash"
+    $zip = "$env:TEMP\smarttrash_$v.zip"
+    Invoke-WebRequest "https://github.com/avik-root/SmartTrash/releases/download/v$v/smarttrash_${v}_windows_$arch.zip" -OutFile $zip
+    Expand-Archive $zip -DestinationPath $bin -Force
+    Unblock-File "$bin\smarttrash.exe"
+    & "$bin\smarttrash.exe" version
+    ```
+
+    Then add `$bin` to your user `PATH` as shown in the README's Windows guide.
+
+    **Verify the download**
+
+    ```sh
+    curl -fLO https://github.com/avik-root/SmartTrash/releases/download/v{{ .Version }}/checksums.txt
+    shasum -a 256 --ignore-missing -c checksums.txt     # macOS
+    sha256sum --ignore-missing -c checksums.txt         # Linux
+    ```
+
+    On Windows: `(Get-FileHash $zip -Algorithm SHA256).Hash` and compare with the line in `checksums.txt`.
+
+    ## Get started
+
+    ```sh
+    smarttrash                  # terminal UI; the setup wizard runs on first launch
+    smarttrash web              # local web UI in your browser
+    smarttrash scan ~/code      # report only; deletes nothing
+    ```
+
+  footer: |
+
+    ---
+
+    Built by [itsavik](https://itsavik.com) · [Documentation](https://github.com/avik-root/SmartTrash#readme) · [Report an issue](https://github.com/avik-root/SmartTrash/issues)
