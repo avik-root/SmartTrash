@@ -87,7 +87,7 @@ func TestLinuxTable(t *testing.T) {
 		{"/", false}, {"/usr", false}, {"/usr/lib/node_modules", false}, {"/etc", false},
 		{"/var/lib/docker", false}, {"/boot", false}, {"/proc/1", false}, {"/home", false},
 		{h, false}, {h + "/.ssh/id_rsa", false}, {h + "/.local/share/Trash/files/x", false},
-		{h + "/.config", false}, {h + "/code", false},
+		{h + "/.config", false}, {h + "/Videos", false}, {h + "/Templates", false},
 		{h + "/code/app/node_modules", true}, {h + "/src/proj/target", true},
 	})
 }
