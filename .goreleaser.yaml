@@ -51,6 +51,9 @@ snapshot:
 changelog:
   use: github
   sort: asc
+  abbrev: 7
+  # Message and short hash only: no author names or email addresses.
+  format: "{{ .Message }} ({{ .SHA }})"
   groups:
     - title: Features
       regexp: '^.*?feat(\(.+\))??!?:.+$'

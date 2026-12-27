@@ -774,7 +774,7 @@ gofmt -l .
 
 ### Releasing
 
-Releases are built by [GoReleaser](https://goreleaser.com) from `.goreleaser.yaml`. Pushing a version tag runs `.github/workflows/release.yml`: the tests run on macOS, Linux and Windows, then six static binaries (darwin, linux and windows on amd64 and arm64) are archived, checksummed and published as a GitHub release with notes grouped from the commit messages.
+Releases are built by [GoReleaser](https://goreleaser.com) from `.goreleaser.yaml`. CI tests every push to `main` on macOS, Linux and Windows, so tag a commit whose CI run is green. Pushing a version tag runs `.github/workflows/release.yml`: the tests run once more on Linux, then six static binaries (darwin, linux and windows on amd64 and arm64) are archived, checksummed and published as a GitHub release with notes grouped from the commit messages.
 
 ```sh
 git tag -a v1.0.1 -m "SmartTrash v1.0.1"

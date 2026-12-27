@@ -16,13 +16,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # CI (ci.yml) already tests every push to main on macOS, Linux and Windows.
+  # The release gate runs on Linux only, so a release never waits in the
+  # macOS runner queue.
   test:
-    name: Test (${{ matrix.os }})
-    strategy:
-      fail-fast: true
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    name: Test
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
